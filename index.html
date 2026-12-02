@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="description" content="Mind Palace by RLABS - a place for ideas worth keeping." />
+  <title>Mind Palace - by RLABS</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Mind Palace home">
+        <span class="brand-mark">M<span>.</span></span>
+        <span class="brand-copy"><strong>MIND PALACE</strong><small>BY RLABS</small></span>
+      </a>
+
+      <div class="side-label">DISCOVER</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#home" data-view="home"><span class="nav-icon">⌂</span> Home</a>
+        <a class="nav-link" href="#explore" data-view="explore"><span class="nav-icon">◫</span> Explore</a>
+        <a class="nav-link" href="#latest" data-view="latest"><span class="nav-icon">▤</span> Latest articles</a>
+        <a class="nav-link" href="#topics" data-view="topics"><span class="nav-icon">◇</span> Topics</a>
+      </nav>
+
+      <div class="side-label topic-label">YOUR INTERESTS</div>
+      <nav class="side-nav topic-nav" aria-label="Topics"></nav>
+
+      <div class="sidebar-bottom">
+        <div class="side-note">
+          <span class="note-icon">✳</span>
+          <strong>A thought worth keeping?</strong>
+          <p>Share what you've been learning with the Palace.</p>
+          <button class="text-action" id="sidebarWrite">Start writing <span>↗</span></button>
+        </div>
+        <a class="nav-link muted-link" href="#about" data-view="about"><span class="nav-icon">ⓘ</span> About the Palace</a>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
+        <div class="breadcrumb"><span>Mind Palace</span><i>/</i><strong id="pageName">Home</strong></div>
+        <div class="top-actions">
+          <span class="status-dot" title="All systems operational"></span>
+          <button class="icon-button" id="themeToggle" aria-label="Toggle dark mode" title="Toggle appearance">◐</button>
+          <label class="global-search"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search the Palace..." /><kbd>Ctrl K</kbd></label>
+          <button class="secondary-button" id="adminPortalButton" hidden>Admin portal</button><button class="secondary-button" id="authButton">Sign in</button><button class="primary-button top-write" id="topWrite"><span>＋</span> Write an article</button>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="hero" id="home">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> AN INDEPENDENT KNOWLEDGE PUBLICATION</div>
+            <h1>A place for ideas<br>worth <em>keeping.</em></h1>
+            <p class="hero-description">A growing collection of perspectives, discoveries, and explanations across technology, science, philosophy, and everything in between.</p>
+            <div class="hero-actions">
+              <a class="primary-button" href="#latest" id="exploreArticles">Explore articles <span>↗</span></a>
+              <button class="secondary-button" id="contributeHero">Become a contributor</button>
+            </div>
+            <div class="hero-meta"><span class="avatar-stack"><b>R</b><b>M</b><b>+</b></span><span>Curated by curious minds, open to new voices.</span></div>
+          </div>
+          <div class="hero-art" aria-label="Abstract illustration of a mind palace">
+            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+            <div class="art-center"><span class="art-m">M</span><span class="art-spark">✳</span></div>
+            <span class="floating-word word-one">IDEAS</span><span class="floating-word word-two">THINK</span><span class="floating-word word-three">CREATE</span>
+            <span class="art-caption">A universe of connected thoughts.</span>
+          </div>
+        </section>
+
+        <section class="stats-strip" aria-label="Publication overview">
+          <div><strong id="articleCount">-</strong><span>Articles published</span></div>
+          <div><strong id="categoryCount">-</strong><span>Knowledge categories</span></div>
+          <div><strong>∞</strong><span>Questions to explore</span></div>
+          <div class="stats-note">Independent thinking.<br><b>Shared knowledge.</b></div>
+        </section>
+
+        <section class="section-block" id="featured">
+          <div class="section-heading">
+            <div><div class="eyebrow">EDITOR'S SELECTION</div><h2>Featured reading</h2></div>
+            <a href="#latest" class="subtle-link">View all articles <span>↗</span></a>
+          </div>
+          <div class="featured-grid" id="featuredGrid"></div>
+        </section>
+
+        <section class="section-block latest-section" id="latest">
+          <div class="section-heading">
+            <div><div class="eyebrow">FRESH FROM THE PALACE</div><h2>Latest articles</h2></div>
+            <div class="inline-filters" id="categoryFilters"><button class="filter-chip selected" data-filter="All">All</button></div>
+          </div>
+          <div class="article-layout">
+            <div class="article-list" id="articleList"></div>
+            <aside class="right-rail">
+              <div class="rail-card topics-card" id="topics">
+                <div class="rail-heading"><h3>Explore topics</h3><span id="railCategoryCount">-</span></div>
+                <p class="rail-description">Follow a line of curiosity.</p>
+                <div class="topic-list"></div>
+              </div>
+              <div class="rail-card contribute-card">
+                <div class="contribute-symbol">✎</div><div class="eyebrow">OPEN CALL</div>
+                <h3>Have something<br>to contribute?</h3>
+                <p>We welcome thoughtful writing from people who are curious, rigorous, and willing to share what they know.</p>
+                <button class="outline-button" id="contributeRail">Pitch an article <span>↗</span></button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="quote-band">
+          <span class="quote-mark">“</span>
+          <blockquote id="dailyQuote">Loading a thought worth keeping…</blockquote>
+          <span class="quote-credit" id="quoteCredit"></span><small class="quote-source" id="quoteSource"></small>
+        </section>
+
+        <footer class="footer" id="about">
+          <div class="footer-brand"><span class="brand-mark">M<span>.</span></span><div><b>MIND PALACE</b><small>BY RLABS</small></div></div>
+          <p>A place for ideas worth keeping. Built for the curious.</p>
+          <div class="footer-links"><a href="#home">Home</a><a href="#latest">Articles</a><a href="#topics">Topics</a><button id="footerContribute">Contribute</button></div>
+          <small class="copyright">© 2026 RLABS. An independent publication.</small>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="articleModal" aria-hidden="true">
+    <article class="reader-modal">
+      <button class="modal-close" data-close="articleModal" aria-label="Close">×</button>
+      <div id="readerContent"></div>
+    </article>
+  </div>
+
+  <div class="modal-backdrop" id="writeModal" aria-hidden="true">
+    <section class="form-modal">
+      <button class="modal-close" data-close="writeModal" aria-label="Close">×</button>
+      <div class="eyebrow">CONTRIBUTE TO THE PALACE</div>
+      <h2>Put your ideas<br><em>into words.</em></h2>
+      <p class="form-intro">Send us an article pitch. The editorial team will review submissions before publication.</p>
+      <form id="pitchForm">
+        <label>Your name<input name="name" required minlength="1" maxlength="120" placeholder="How should we credit you?" /></label>
+        <label>Email address<input type="email" name="email" required placeholder="you@example.com" /></label>
+        <label>Proposed title<input name="title" required minlength="1" maxlength="180" placeholder="A clear, interesting headline" /></label>
+        <label>Topic<select name="category_id" id="pitchCategory" required><option value="">Loading categories…</option></select></label>
+        <label>What would you like to write about?<textarea name="pitch" rows="4" required minlength="1" maxlength="5000" placeholder="Give us a short summary of your idea, its key argument, and why it matters."></textarea></label>
+        <button class="primary-button submit-button" type="submit">Submit article pitch <span>↗</span></button>
+        <p class="form-footnote">Your pitch is sent to the Mind Palace editorial team for review.</p>
+      </form>
+      <div class="success-message" id="formSuccess" hidden><span>✓</span><h3>Pitch submitted.</h3><p>Your pitch has been sent to the Mind Palace editorial team. We will review it and follow up using the email you provided.</p><button class="secondary-button" data-close="writeModal">Back to the Palace</button></div>
+    </section>
+  </div>
+
+
+  <div class="modal-backdrop" id="authModal" aria-hidden="true">
+    <section class="form-modal">
+      <button class="modal-close" data-close="authModal" aria-label="Close">×</button>
+      <div class="eyebrow">MIND PALACE ACCOUNT</div><h2 id="authHeading">Welcome<br><em>back.</em></h2>
+      <p class="form-intro" id="authIntro">Sign in to write, save drafts and manage your contributions.</p>
+      <form id="authForm">
+        <label id="nameField" hidden>Display name<input name="full_name" autocomplete="name" placeholder="Your name"></label>
+        <label>Email address<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+        <label>Password<input type="password" name="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></label>
+        <button class="primary-button submit-button" type="submit" id="authSubmit">Sign in</button>
+        <button type="button" class="text-action" id="authSwitch">New here? Create an account</button>
+        <p class="form-footnote">Email confirmation may be required depending on your Supabase Auth settings.</p>
+      </form>
+      <div class="success-message" id="authMessage" hidden></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="editorModal" aria-hidden="true">
+    <section class="form-modal editor-modal">
+      <button class="modal-close" data-close="editorModal" aria-label="Close">×</button>
+      <div class="eyebrow">THE WRITING DESK</div><h2 id="editorHeading">Write for the<br><em>Palace.</em></h2>
+      <form id="editorForm">
+        <input type="hidden" name="id">
+        <label>Article title<input name="title" required minlength="1" maxlength="180" placeholder="A clear, interesting headline"></label>
+        <label>Subtitle / excerpt<textarea name="excerpt" rows="2" minlength="1" maxlength="300" required placeholder="What should readers expect?"></textarea></label>
+        <label>Category<select name="category_id" id="editorCategory" required></select></label>
+        <label>Cover image<input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <label>Article body (Markdown)<textarea name="content" rows="13" required placeholder="# Your article&#10;&#10;Write your article in Markdown..."></textarea></label>
+        <div class="editor-actions"><button class="secondary-button" type="button" id="saveDraft">Save draft</button><button class="primary-button" type="submit">Submit for review ↗</button></div>
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="dashboardModal" aria-hidden="true">
+    <section class="form-modal dashboard-modal">
+      <button class="modal-close" data-close="dashboardModal" aria-label="Close">×</button>
+      <div class="eyebrow" id="dashboardEyebrow">YOUR WORKSPACE</div><h2 id="dashboardTitle">Your <em>dashboard.</em></h2>
+      <div id="dashboardContent"></div>
+    </section>
+  </div>
+
+
+  <div class="modal-backdrop" id="reviewModal" aria-hidden="true">
+    <section class="reader-modal review-modal">
+      <button class="modal-close" data-close="reviewModal" aria-label="Close review">×</button>
+      <div class="eyebrow">EDITORIAL REVIEW</div>
+      <div id="reviewContent" class="review-content"></div>
+      <div class="review-feedback-form"><label for="reviewComments">Feedback for the writer</label><textarea id="reviewComments" rows="4" maxlength="5000" placeholder="Explain what needs revision. Be specific about sections, accuracy, structure, sources, or clarity."></textarea><small>The writer will see these comments in their dashboard and can revise and resubmit the same article.</small></div>
+      <div class="review-actions"><button class="secondary-button" data-close="reviewModal">Back to queue</button><span></span><button class="secondary-button reject-button" data-review-action="rejected">Reject</button><button class="secondary-button" data-review-action="revision_requested">Request revisions</button><button class="primary-button" data-review-action="published">Publish article</button></div>
+    </section>
+  </div>
+
+
+  <div class="modal-backdrop" id="applicationModal" aria-hidden="true">
+    <section class="form-modal">
+      <button class="modal-close" data-close="applicationModal" aria-label="Close">×</button>
+      <div class="eyebrow">CONTRIBUTOR APPLICATION</div>
+      <h2>Share what<br><em>you know.</em></h2>
+      <p class="form-intro">Tell the editorial team what you would like to write about. You can submit a concise application.</p>
+      <form id="applicationForm">
+        <label>Why would you like to contribute?<textarea name="reason" rows="6" required maxlength="3000" placeholder="Your interests, proposed topics, or writing experience..."></textarea></label>
+        <button class="primary-button submit-button" type="submit">Submit application ↗</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="decisionModal" aria-hidden="true">
+    <section class="form-modal decision-modal">
+      <button class="modal-close" data-close="decisionModal" aria-label="Close">×</button>
+      <div class="eyebrow">MIND PALACE</div>
+      <h2 id="decisionTitle">Confirm action</h2>
+      <p class="form-intro" id="decisionMessage"></p>
+      <div class="decision-actions">
+        <button class="secondary-button" id="decisionCancel" type="button">Cancel</button>
+        <button class="secondary-button reject-button" id="decisionSecondary" type="button" hidden></button>
+        <button class="primary-button" id="decisionPrimary" type="button">Confirm</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
