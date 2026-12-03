@@ -463,15 +463,56 @@ async function reviewApplication(id) {
   if(error)return notify(error.message);
   showDecision({title:'Review contributor application',message:'Approve this account as a contributor, or reject the application.',primaryLabel:'Approve contributor',secondaryLabel:'Reject application',onPrimary:async()=>{const {error:e}=await supabase.from('profiles').update({role:'contributor',contributor_status:'approved'}).eq('id',app.user_id);if(e)return notify(e.message);const {error:ae}=await supabase.from('contributor_applications').update({status:'approved',reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(ae)return notify(ae.message);notify('Contributor approved.');await openDashboard();},onSecondary:async()=>{const {error:e}=await supabase.from('contributor_applications').update({status:'rejected',reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(e)return notify(e.message);notify('Application rejected.');await openDashboard();}});
 }
+// Sidebar: off-canvas drawer on mobile (<=850px), collapsible panel on desktop.
+const mobileQuery=window.matchMedia('(max-width:850px)');
+function syncSidebarState(){
+  const sidebar=$('#sidebar'),toggle=$('#menuToggle');
+  const visible=mobileQuery.matches?sidebar.classList.contains('open'):!document.body.classList.contains('sidebar-collapsed');
+  toggle.setAttribute('aria-expanded',String(visible));
+  toggle.setAttribute('aria-label',visible?'Close navigation':'Open navigation');
+}
+function openSidebar(){
+  if(mobileQuery.matches){
+    $('#sidebar').classList.add('open');$('#sidebarBackdrop').classList.add('open');
+    document.body.classList.add('sidebar-locked');
+  }else{
+    document.body.classList.remove('sidebar-collapsed');localStorage.setItem('sidebarCollapsed','0');
+  }
+  syncSidebarState();
+}
+function closeSidebar(){
+  if(mobileQuery.matches){
+    $('#sidebar').classList.remove('open');$('#sidebarBackdrop').classList.remove('open');
+    document.body.classList.remove('sidebar-locked');
+  }else{
+    document.body.classList.add('sidebar-collapsed');localStorage.setItem('sidebarCollapsed','1');
+  }
+  syncSidebarState();
+}
+function initSidebar(){
+  const sidebar=$('#sidebar');
+  if(localStorage.getItem('sidebarCollapsed')==='1')document.body.classList.add('sidebar-collapsed');
+  $('#menuToggle').addEventListener('click',()=>{
+    const visible=mobileQuery.matches?sidebar.classList.contains('open'):!document.body.classList.contains('sidebar-collapsed');
+    visible?closeSidebar():openSidebar();
+  });
+  $('#sidebarClose').addEventListener('click',closeSidebar);
+  $('#sidebarBackdrop').addEventListener('click',closeSidebar);
+  // On mobile, tapping any link or action inside the drawer closes it.
+  sidebar.addEventListener('click',e=>{if(mobileQuery.matches&&sidebar.classList.contains('open')&&e.target.closest('a, #sidebarWrite'))closeSidebar();});
+  // Leaving mobile width with the drawer open: reset drawer state and unlock scroll.
+  mobileQuery.addEventListener('change',()=>{sidebar.classList.remove('open');$('#sidebarBackdrop').classList.remove('open');document.body.classList.remove('sidebar-locked');syncSidebarState();});
+  syncSidebarState();
+}
 async function init() {
   document.addEventListener('click',e=>{handleClick(e).catch(err=>notify(err.message));});
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){$$('.modal-backdrop.open').forEach(m=>closeModal(m.id));$('#sidebar').classList.remove('open');}
+    if(e.key==='Escape'){$$('.modal-backdrop.open').forEach(m=>closeModal(m.id));if($('#sidebar').classList.contains('open'))closeSidebar();}
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus();}
     if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openArticle(e.target.dataset.open);}
   });
   $('#globalSearch').addEventListener('input',e=>{searchTerm=e.target.value;render();});
-  $('#menuToggle').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
+  initSidebar();
   $('#adminPortalButton').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();try{await openDashboard();}catch(err){console.error(err);notify(`Could not open admin dashboard: ${err.message}`);}});
   $('#themeToggle').addEventListener('click',()=>{document.body.classList.toggle('dark');notify(document.body.classList.contains('dark')?'Dark appearance enabled':'Light appearance enabled');});
   $('#authForm').addEventListener('submit',authSubmit);
