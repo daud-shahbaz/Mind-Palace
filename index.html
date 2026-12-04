@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff" />
   <meta name="description" content="Mind Palace by RLABS - a place for ideas worth keeping." />
   <title>Mind Palace - by RLABS</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="Mind Palace home">
+      <a class="brand" href="/" aria-label="Mind Palace home">
         <span class="brand-mark">M<span>.</span></span>
         <span class="brand-copy"><strong>MIND PALACE</strong><small>BY RLABS</small></span>
       </a>
@@ -45,13 +45,13 @@
 
       <div class="side-label">DISCOVER</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <a class="nav-link active" href="#home" data-view="home"><span class="nav-icon">⌂</span> Home</a>
-        <a class="nav-link" href="#explore" data-view="explore"><span class="nav-icon">◫</span> Explore</a>
-        <a class="nav-link" href="#latest" data-view="latest"><span class="nav-icon">▤</span> Latest articles</a>
-        <a class="nav-link" href="#topics" data-view="topics"><span class="nav-icon">◇</span> Topics</a>
+        <a class="nav-link active" href="/" data-nav="home"><span class="nav-icon">⌂</span> Home</a>
+        <a class="nav-link" href="/articles" data-nav="articles"><span class="nav-icon">▤</span> Articles</a>
+        <a class="nav-link" href="/topics" data-nav="topics"><span class="nav-icon">◇</span> Topics</a>
+        <a class="nav-link" href="/writers" data-nav="writers"><span class="nav-icon">✎</span> Writers</a>
       </nav>
 
-      <div class="side-label topic-label">YOUR INTERESTS</div>
+      <div class="side-label topic-label">TOPICS</div>
       <nav class="side-nav topic-nav" aria-label="Topics"></nav>
 
       <div class="sidebar-bottom">
@@ -61,7 +61,7 @@
           <p>Share what you've been learning with the Palace.</p>
           <button class="text-action" id="sidebarWrite">Start writing <span>↗</span></button>
         </div>
-        <a class="nav-link muted-link" href="#about" data-view="about"><span class="nav-icon">ⓘ</span> About the Palace</a>
+        <a class="nav-link muted-link" href="/about" data-nav="about"><span class="nav-icon">ⓘ</span> About the Palace</a>
       </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
@@ -79,47 +79,93 @@
       </header>
 
       <div class="content-wrap">
-        <section class="hero" id="home">
-          <div class="hero-copy">
-            <div class="eyebrow"><span class="eyebrow-line"></span> AN INDEPENDENT KNOWLEDGE PUBLICATION</div>
-            <h1>A place for ideas<br>worth <em>keeping.</em></h1>
-            <p class="hero-description">A growing collection of perspectives, discoveries, and explanations across technology, science, philosophy, and everything in between.</p>
-            <div class="hero-actions">
-              <a class="primary-button" href="#latest" id="exploreArticles">Explore articles <span>↗</span></a>
-              <button class="secondary-button" id="contributeHero">Become a contributor</button>
+
+        <!-- HOME -->
+        <div class="page" data-page="home">
+          <section class="hero">
+            <div class="hero-copy">
+              <div class="eyebrow"><span class="eyebrow-line"></span> AN INDEPENDENT KNOWLEDGE PUBLICATION</div>
+              <h1>A place for ideas<br>worth <em>keeping.</em></h1>
+              <p class="hero-description">A growing collection of perspectives, discoveries, and explanations across technology, science, philosophy, and everything in between.</p>
+              <div class="hero-actions">
+                <a class="primary-button" href="/articles" id="exploreArticles">Explore articles <span>↗</span></a>
+                <button class="secondary-button js-apply" id="contributeHero">Become a contributor</button>
+              </div>
+              <div class="hero-meta"><span class="avatar-stack"><b>R</b><b>M</b><b>+</b></span><span>Curated by curious minds, open to new voices.</span></div>
             </div>
-            <div class="hero-meta"><span class="avatar-stack"><b>R</b><b>M</b><b>+</b></span><span>Curated by curious minds, open to new voices.</span></div>
-          </div>
-          <div class="hero-art" aria-label="Abstract illustration of a mind palace">
-            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-            <div class="art-center"><span class="art-m">M</span><span class="art-spark">✳</span></div>
-            <span class="floating-word word-one">IDEAS</span><span class="floating-word word-two">THINK</span><span class="floating-word word-three">CREATE</span>
-            <span class="art-caption">A universe of connected thoughts.</span>
-          </div>
-        </section>
+            <div class="hero-art" aria-label="Abstract illustration of a mind palace">
+              <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+              <div class="art-center"><span class="art-m">M</span><span class="art-spark">✳</span></div>
+              <span class="floating-word word-one">IDEAS</span><span class="floating-word word-two">THINK</span><span class="floating-word word-three">CREATE</span>
+              <span class="art-caption">A universe of connected thoughts.</span>
+            </div>
+          </section>
 
-        <section class="stats-strip" aria-label="Publication overview">
-          <div><strong id="articleCount">-</strong><span>Articles published</span></div>
-          <div><strong id="categoryCount">-</strong><span>Knowledge categories</span></div>
-          <div><strong>∞</strong><span>Questions to explore</span></div>
-          <div class="stats-note">Independent thinking.<br><b>Shared knowledge.</b></div>
-        </section>
+          <section class="stats-strip" aria-label="Publication overview">
+            <div><strong id="articleCount">-</strong><span>Articles published</span></div>
+            <div><strong id="categoryCount">-</strong><span>Knowledge categories</span></div>
+            <div><strong>∞</strong><span>Questions to explore</span></div>
+            <div class="stats-note">Independent thinking.<br><b>Shared knowledge.</b></div>
+          </section>
 
-        <section class="section-block" id="featured">
-          <div class="section-heading">
-            <div><div class="eyebrow">EDITOR'S SELECTION</div><h2>Featured reading</h2></div>
-            <a href="#latest" class="subtle-link">View all articles <span>↗</span></a>
-          </div>
-          <div class="featured-grid" id="featuredGrid"></div>
-        </section>
+          <section class="section-block" id="featured">
+            <div class="section-heading">
+              <div><div class="eyebrow">EDITOR'S SELECTION</div><h2>Featured reading</h2></div>
+              <a href="/articles" class="subtle-link">View all articles <span>↗</span></a>
+            </div>
+            <div class="featured-grid" id="featuredGrid"></div>
+          </section>
 
-        <section class="section-block latest-section" id="latest">
-          <div class="section-heading">
-            <div><div class="eyebrow">FRESH FROM THE PALACE</div><h2>Latest articles</h2></div>
-            <div class="inline-filters" id="categoryFilters"><button class="filter-chip selected" data-filter="All">All</button></div>
+          <section class="section-block latest-section">
+            <div class="section-heading">
+              <div><div class="eyebrow">FRESH FROM THE PALACE</div><h2>Latest articles</h2></div>
+              <a href="/articles" class="subtle-link">View all articles <span>↗</span></a>
+            </div>
+            <div class="article-list" id="latestPreview"></div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-heading">
+              <div><div class="eyebrow">BROWSE BY TOPIC</div><h2>Explore topics</h2></div>
+              <a href="/topics" class="subtle-link">All topics <span>↗</span></a>
+            </div>
+            <div class="topic-grid" id="homeTopics"></div>
+          </section>
+
+          <section class="cta-band">
+            <div><div class="eyebrow">OPEN CALL</div><h3>Have something to contribute?</h3><p>We welcome thoughtful writing from people who are curious, rigorous, and willing to share what they know.</p></div>
+            <button class="primary-button js-pitch">Pitch an article <span>↗</span></button>
+          </section>
+
+          <section class="quote-band">
+            <span class="quote-mark">“</span>
+            <blockquote id="dailyQuote">Loading a thought worth keeping…</blockquote>
+            <span class="quote-credit" id="quoteCredit"></span><small class="quote-source" id="quoteSource"></small>
+          </section>
+        </div>
+
+        <!-- ARTICLES / TOPIC / WRITER FEED -->
+        <div class="page" data-page="articles" hidden>
+          <header class="page-head" id="feedHeader"></header>
+          <div class="inline-filters" id="categoryFilters"></div>
+          <div class="feed-toolbar">
+            <label class="toolbar-field"><span>Writer</span><select id="writerSelect"><option value="all">All writers</option></select></label>
+            <label class="toolbar-field"><span>Sort</span><select id="sortSelect">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title A–Z</option>
+              <option value="writer">Writer A–Z</option>
+              <option value="longest">Longest read</option>
+              <option value="shortest">Shortest read</option>
+            </select></label>
+            <span class="result-summary" id="resultSummary"></span>
+            <button type="button" class="clear-filters" id="clearFilters" hidden>Clear all</button>
           </div>
           <div class="article-layout">
-            <div class="article-list" id="articleList"></div>
+            <div>
+              <div class="article-list" id="articleList"></div>
+              <button type="button" class="secondary-button load-more" id="loadMore" hidden>Show more</button>
+            </div>
             <aside class="right-rail">
               <div class="rail-card topics-card" id="topics">
                 <div class="rail-heading"><h3>Explore topics</h3><span id="railCategoryCount">-</span></div>
@@ -134,29 +180,53 @@
               </div>
             </aside>
           </div>
-        </section>
+        </div>
 
-        <section class="quote-band">
-          <span class="quote-mark">“</span>
-          <blockquote id="dailyQuote">Loading a thought worth keeping…</blockquote>
-          <span class="quote-credit" id="quoteCredit"></span><small class="quote-source" id="quoteSource"></small>
-        </section>
+        <!-- TOPICS -->
+        <div class="page" data-page="topics" hidden>
+          <header class="page-head"><div class="eyebrow">BROWSE</div><h1>Topics</h1><p>Every line of curiosity in the Palace, organised by subject.</p></header>
+          <div class="topic-grid" id="topicGrid"></div>
+        </div>
 
-        <footer class="footer" id="about">
+        <!-- WRITERS -->
+        <div class="page" data-page="writers" hidden>
+          <header class="page-head"><div class="eyebrow">THE PEOPLE</div><h1>Writers</h1><p>The minds behind the articles. Open a profile to read everything they have published.</p></header>
+          <div class="writer-grid" id="writerGrid"></div>
+        </div>
+
+        <!-- ARTICLE -->
+        <div class="page" data-page="article" hidden>
+          <div id="articleView"></div>
+        </div>
+
+        <!-- ABOUT -->
+        <div class="page" data-page="about" hidden>
+          <header class="page-head"><div class="eyebrow">ABOUT THE PALACE</div><h1>A place for ideas<br>worth <em>keeping.</em></h1><p>Mind Palace is an independent, multi-author knowledge publication by RLABS. It collects careful writing on technology, science, mathematics and philosophy, and keeps it in one place you can come back to.</p></header>
+          <section class="about-steps">
+            <div class="about-step"><span>01</span><h3>Pitch or apply</h3><p>Send in an article idea, or apply to become a contributor with a short note on what you want to write about.</p></div>
+            <div class="about-step"><span>02</span><h3>Write</h3><p>Approved contributors draft in the editor, upload a cover image and submit when the piece is ready.</p></div>
+            <div class="about-step"><span>03</span><h3>Editorial review</h3><p>Editors read every article in full. They publish it, or send back comments so you can revise and resubmit.</p></div>
+            <div class="about-step"><span>04</span><h3>Published</h3><p>Your article goes live with your name on it, searchable by topic and by writer.</p></div>
+          </section>
+          <section class="cta-band">
+            <div><div class="eyebrow">JOIN IN</div><h3>Write for the Palace</h3><p>New voices are welcome. Pitch a single article or apply to contribute regularly.</p></div>
+            <div class="cta-actions"><button class="secondary-button js-apply">Become a contributor</button><button class="primary-button js-pitch">Pitch an article <span>↗</span></button></div>
+          </section>
+        </div>
+
+        <!-- NOT FOUND -->
+        <div class="page" data-page="notfound" hidden>
+          <header class="page-head not-found"><div class="eyebrow">404</div><h1>This room isn't in the Palace.</h1><p>The page you were looking for doesn't exist, or the article has been unpublished.</p><a class="primary-button" href="/articles">Browse articles <span>↗</span></a></header>
+        </div>
+
+        <footer class="footer">
           <div class="footer-brand"><span class="brand-mark">M<span>.</span></span><div><b>MIND PALACE</b><small>BY RLABS</small></div></div>
           <p>A place for ideas worth keeping. Built for the curious.</p>
-          <div class="footer-links"><a href="#home">Home</a><a href="#latest">Articles</a><a href="#topics">Topics</a><button id="footerContribute">Contribute</button></div>
+          <div class="footer-links"><a href="/">Home</a><a href="/articles">Articles</a><a href="/topics">Topics</a><a href="/writers">Writers</a><a href="/about">About</a><button id="footerContribute" class="js-apply">Contribute</button></div>
           <small class="copyright">© 2026 RLABS. An independent publication.</small>
         </footer>
       </div>
     </main>
-  </div>
-
-  <div class="modal-backdrop" id="articleModal" aria-hidden="true">
-    <article class="reader-modal">
-      <button class="modal-close" data-close="articleModal" aria-label="Close">×</button>
-      <div id="readerContent"></div>
-    </article>
   </div>
 
   <div class="modal-backdrop" id="writeModal" aria-hidden="true">

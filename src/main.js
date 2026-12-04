@@ -15,7 +15,7 @@ const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_KEY, {
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const toast = $('#toast');
-let session = null, profile = null, categories = [], articles = [], filter = 'All', searchTerm = '';
+let session = null, profile = null, categories = [], articles = [], filter = 'All', searchTerm = '', sortBy = 'newest', writerFilter = 'all';
 let signupMode = false, quoteItems = [], quoteTimer = null, lastQuoteId = null, reviewingArticleId = null, decisionActions = null;
 
 function notify(message) {
@@ -56,19 +56,52 @@ function cover(a, large=false) {
   if (a.cover_image_url) return `<div class="feature-visual" style="background-image:url('${esc(a.cover_image_url)}');background-size:cover;background-position:center"></div>`;
   return `<div class="feature-visual ${categoryStyle(categoryName(a))}"><span class="visual-glyph">${glyph(categoryName(a))}</span><span class="visual-label">MIND PALACE</span></div>`;
 }
+const PAGE_SIZE=8;
+let loaded=false, loadFailed=false, visibleCount=PAGE_SIZE, route={name:'home'}, currentPage='home';
+
+/* ---------- URL helpers ---------- */
+const writerKey=a=>a.author?.username||a.author_id||'';
+const articleUrl=a=>`/article/${encodeURIComponent(a.slug)}`;
+const topicUrl=c=>`/topics/${encodeURIComponent(c.slug)}`;
+const writerUrl=w=>`/writers/${encodeURIComponent(w.key)}`;
+function initials(name='') { return name.trim().split(/\s+/).slice(0,2).map(p=>p[0]?.toUpperCase()||'').join('')||'M'; }
+function avatar(w,size='') {
+  return w.avatar_url
+    ? `<img class="avatar ${size}" src="${esc(w.avatar_url)}" alt="" loading="lazy" />`
+    : `<span class="avatar ${size}" aria-hidden="true">${esc(initials(w.name))}</span>`;
+}
+function topicIconClass(name) {
+  const s=categoryStyle(name);
+  return s==='systems'?'cs':s==='philosophy'?'ph':s==='neural'?'dl':s==='math'?'ma':'ai';
+}
+function statusBox() {
+  if(!configured) return '<div class="empty-state">Supabase is not configured. Check the local .env file.</div>';
+  if(loadFailed) return '<div class="empty-state">Could not load articles. Check your connection and refresh.</div>';
+  return '<div class="empty-state">Loading…</div>';
+}
+
+/* ---------- cards ---------- */
 function featuredCard(a) {
-  return `<article class="feature-card" data-open="${a.id}" tabindex="0" role="button">${cover(a)}<div class="feature-body"><span class="category-tag">${esc(categoryName(a))}</span><h3>${esc(a.title)}</h3><p>${esc(a.excerpt||'')}</p><div class="article-byline"><span>By <b>${esc(a.author?.full_name||'Mind Palace')}</b></span><span>${readTime(a.content||'')}</span></div></div></article>`;
+  return `<article class="feature-card" data-open="${a.id}" tabindex="0" role="button">${cover(a)}<div class="feature-body"><span class="category-tag">${esc(categoryName(a))}</span><h3><a href="${articleUrl(a)}">${esc(a.title)}</a></h3><p>${esc(a.excerpt||'')}</p><div class="article-byline"><span>By <b>${esc(a.author?.full_name||'Mind Palace')}</b></span><span>${readTime(a.content||'')}</span></div></div></article>`;
 }
 function rowCard(a) {
   const name=categoryName(a);
-  return `<article class="article-row" data-open="${a.id}" tabindex="0" role="button"><div class="article-thumb ${categoryStyle(name)}">${glyph(name)}</div><div class="article-info"><span class="category-tag">${esc(name)}</span><h3>${esc(a.title)}</h3><p>${esc(a.excerpt||'')}</p></div><div class="row-meta"><span>${formatDate(a.published_at||a.created_at)}</span><span>${readTime(a.content||'')}</span><span class="read-arrow">↗</span></div></article>`;
+  return `<article class="article-row" data-open="${a.id}" tabindex="0" role="button"><div class="article-thumb ${categoryStyle(name)}">${glyph(name)}</div><div class="article-info"><span class="category-tag">${esc(name)}</span><h3><a href="${articleUrl(a)}">${esc(a.title)}</a></h3><p>${esc(a.excerpt||'')}</p><button type="button" class="writer-link" data-writer="${esc(writerKey(a))}">By ${esc(a.author?.full_name||'Mind Palace')}</button></div><div class="row-meta"><span>${formatDate(a.published_at||a.created_at)}</span><span>${readTime(a.content||'')}</span><span class="read-arrow">↗</span></div></article>`;
 }
+function topicCard(c) {
+  const n=articles.filter(a=>a.category_id===c.id).length;
+  return `<a class="topic-card" href="${topicUrl(c)}" data-topic="${esc(c.name)}"><span class="topic-icon topic-${topicIconClass(c.name)}">${glyph(c.name)}</span><h3>${esc(c.name)}</h3><p>${esc(c.description||'Explore articles and ideas.')}</p><span class="topic-count">${loaded?`${n} article${n===1?'':'s'}`:''} <i>↗</i></span></a>`;
+}
+function writerCard(w) {
+  return `<a class="writer-card" href="${writerUrl(w)}">${avatar(w,'lg')}<div class="writer-card-body"><h3>${esc(w.name)}</h3><span class="topic-count">${w.count} article${w.count===1?'':'s'}</span>${w.bio?`<p>${esc(w.bio)}</p>`:''}<small>Latest: ${esc(w.latest.title)}</small></div></a>`;
+}
+
+/* ---------- sidebar / lists ---------- */
 function renderTopics() {
   const target=$('.topic-list');
-  if (!target) return;
-  target.innerHTML=categories.map(c=>`<button data-topic="${esc(c.name)}"><span class="topic-icon topic-${categoryStyle(c.name)==='systems'?'cs':categoryStyle(c.name)==='philosophy'?'ph':categoryStyle(c.name)==='neural'?'dl':categoryStyle(c.name)==='math'?'ma':'ai'}">${glyph(c.name)}</span><span><b>${esc(c.name)}</b><small>Explore articles and ideas</small></span><i>↗</i></button>`).join('');
+  if (target) target.innerHTML=categories.map(c=>`<a class="topic-row" href="${topicUrl(c)}" data-topic="${esc(c.name)}"><span class="topic-icon topic-${topicIconClass(c.name)}">${glyph(c.name)}</span><span><b>${esc(c.name)}</b><small>Explore articles and ideas</small></span><i>↗</i></a>`).join('');
   const nav=$('.topic-nav');
-  if(nav) nav.innerHTML=categories.map(c=>`<a class="nav-link topic-link" href="#latest" data-topic="${esc(c.name)}"><span class="topic-dot dot-blue"></span>${esc(c.name)}</a>`).join('');
+  if(nav) nav.innerHTML=categories.map(c=>`<a class="nav-link topic-link" href="${topicUrl(c)}" data-topic="${esc(c.name)}"><span class="topic-dot dot-blue"></span>${esc(c.name)}</a>`).join('');
   const railCount=$('#railCategoryCount'); if(railCount) railCount.textContent=String(categories.length).padStart(2,'0');
 }
 function renderCategories() {
@@ -83,21 +116,211 @@ function renderCategories() {
   select.disabled=categories.length===0;
   if(previous && categories.some(c=>c.id===previous)) select.value=previous;
   const count=$('#categoryCount'); if(count) count.textContent=String(categories.length).padStart(2,'0');
-  const filters=$('#categoryFilters');
-  if(filters) filters.innerHTML=`<button class="filter-chip ${filter==='All'?'selected':''}" data-filter="All">All</button>${categories.map(c=>`<button class="filter-chip ${filter===c.name?'selected':''}" data-filter="${esc(c.name)}">${esc(c.name)}</button>`).join('')}`;
 }
 
-function render() {
-  const featured=articles.filter(a=>a.is_featured).sort((a,b)=>new Date(b.featured_at||b.published_at||0)-new Date(a.featured_at||a.published_at||0)).slice(0,3);
-  $('#featuredGrid').innerHTML=featured.length?featured.map(featuredCard).join(''):'<div class="empty-state">No featured articles yet. Check back soon.</div>';
-  const filtered=articles.filter(a=>{
-    const category=categoryName(a), q=searchTerm.toLowerCase();
-    return (filter==='All'||category===filter) && (!q||[a.title,a.excerpt,category,a.author?.full_name].join(' ').toLowerCase().includes(q));
-  });
-  $('#articleList').innerHTML=filtered.length?filtered.map(rowCard).join(''):'<div class="empty-state">No articles found. Try another search or topic.</div>';
-  $('#articleCount').textContent=String(articles.length).padStart(2,'0');
-  const categoryCount=$('#categoryCount'); if(categoryCount) categoryCount.textContent=String(categories.length).padStart(2,'0');
+/* ---------- feed state ---------- */
+const dateOf=a=>new Date(a.published_at||a.created_at||0).getTime();
+const wordsOf=a=>(a.content||'').trim().split(/\s+/).filter(Boolean).length;
+const writerOf=a=>(a.author?.full_name||'Mind Palace').toLowerCase();
+const sorters={
+  newest:(a,b)=>dateOf(b)-dateOf(a),
+  oldest:(a,b)=>dateOf(a)-dateOf(b),
+  title:(a,b)=>a.title.localeCompare(b.title,undefined,{sensitivity:'base'}),
+  writer:(a,b)=>writerOf(a).localeCompare(writerOf(b))||dateOf(b)-dateOf(a),
+  longest:(a,b)=>wordsOf(b)-wordsOf(a),
+  shortest:(a,b)=>wordsOf(a)-wordsOf(b)
+};
+function writerList() {
+  const map=new Map();
+  for(const a of articles){
+    if(!a.author_id) continue;
+    const w=map.get(a.author_id)||{id:a.author_id,key:writerKey(a),name:a.author?.full_name||'Mind Palace',bio:a.author?.bio||'',avatar_url:a.author?.avatar_url||'',count:0,latest:a};
+    w.count++; if(dateOf(a)>dateOf(w.latest)) w.latest=a;
+    map.set(a.author_id,w);
+  }
+  return [...map.values()].sort((x,y)=>x.name.localeCompare(y.name,undefined,{sensitivity:'base'}));
 }
+function parseRoute() {
+  const segs=location.pathname.split('/').filter(Boolean).map(s=>{try{return decodeURIComponent(s);}catch{return s;}});
+  const q=new URLSearchParams(location.search);
+  if(!segs.length) return {name:'home'};
+  const [a,b]=segs;
+  if(segs.length===1&&a==='articles') return {name:'articles',q};
+  if(a==='topics'&&segs.length<=2) return b?{name:'articles',topic:b,q}:{name:'topics'};
+  if(a==='writers'&&segs.length<=2) return b?{name:'articles',writer:b,q}:{name:'writers'};
+  if(a==='article'&&segs.length===2) return {name:'article',slug:b};
+  if(segs.length===1&&a==='about') return {name:'about'};
+  return {name:'notfound'};
+}
+function readFeedFromRoute(r) {
+  const q=r.q||new URLSearchParams();
+  filter='All'; writerFilter='all'; sortBy='newest'; searchTerm=(q.get('q')||'').trim(); visibleCount=PAGE_SIZE;
+  const topicKey=r.topic||q.get('topic');
+  if(topicKey){ const c=categories.find(x=>x.slug===topicKey); if(c) filter=c.name; }
+  const wKey=r.writer||q.get('writer');
+  if(wKey){ const w=writerList().find(x=>x.key===wKey||x.id===wKey); if(w) writerFilter=w.id; }
+  if(sorters[q.get('sort')]) sortBy=q.get('sort');
+}
+function feedUrl() {
+  const cat=categories.find(c=>c.name===filter);
+  const w=writerFilter!=='all'?writerList().find(x=>x.id===writerFilter):null;
+  const p=new URLSearchParams();
+  let path='/articles';
+  if(cat&&!w) path=topicUrl(cat);
+  else if(w&&!cat) path=writerUrl(w);
+  else { if(cat) p.set('topic',cat.slug); if(w) p.set('writer',w.key); }
+  if(sortBy!=='newest') p.set('sort',sortBy);
+  if(searchTerm) p.set('q',searchTerm);
+  const qs=p.toString();
+  return path+(qs?`?${qs}`:'');
+}
+function applyFeedState() {
+  visibleCount=PAGE_SIZE;
+  history.replaceState(null,'',feedUrl());
+  render();
+}
+
+/* ---------- navigation ---------- */
+function go(url,{replace=false}={}) {
+  if(url===location.pathname+location.search){ window.scrollTo(0,0); return; }
+  history[replace?'replaceState':'pushState'](null,'',url);
+  renderRoute({scroll:true});
+}
+function setMeta(title,description,path) {
+  document.title=title;
+  const set=(sel,val)=>{const el=$(sel); if(el&&val) el.setAttribute('content',val);};
+  set('meta[name="description"]',description); set('meta[property="og:title"]',title); set('meta[property="og:description"]',description);
+  set('meta[name="twitter:title"]',title); set('meta[name="twitter:description"]',description);
+  if(path) set('meta[property="og:url"]',location.origin+path);
+}
+function renderRoute({scroll=false}={}) {
+  route=parseRoute();
+  let name=route.name;
+  if(loaded){
+    if(name==='article'&&!articles.some(a=>a.slug===route.slug)) name='notfound';
+    if(name==='articles'){
+      if(route.topic&&!categories.some(c=>c.slug===route.topic)) name='notfound';
+      else if(route.writer&&!writerList().some(w=>w.key===route.writer||w.id===route.writer)) name='notfound';
+      else readFeedFromRoute(route);
+    }
+  } else if(name==='articles') {
+    searchTerm=(route.q?.get('q')||'').trim();
+  }
+  if(name!=='articles') searchTerm='';
+  currentPage=name;
+  const input=$('#globalSearch');
+  if(input&&input.value.trim()!==searchTerm) input.value=searchTerm;
+  $$('.page').forEach(p=>{p.hidden=p.dataset.page!==name;});
+  render();
+  if(scroll) window.scrollTo(0,0);
+}
+
+/* ---------- page renderers ---------- */
+function render() {
+  const count=$('#articleCount'); if(count) count.textContent=loaded?String(articles.length).padStart(2,'0'):'-';
+  const categoryCount=$('#categoryCount'); if(categoryCount) categoryCount.textContent=String(categories.length).padStart(2,'0');
+  renderTopics();
+  const renderers={home:renderHome,articles:renderFeedPage,topics:renderTopicsPage,writers:renderWritersPage,article:renderArticlePage,about:renderAbout,notfound:renderNotFound};
+  (renderers[currentPage]||renderHome)();
+  const navKey=currentPage==='article'?'articles':currentPage==='articles'?(writerFilter!=='all'&&filter==='All'?'writers':filter!=='All'&&writerFilter==='all'?'topics':'articles'):currentPage;
+  $$('[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===navKey));
+  $$('.topic-link').forEach(a=>a.classList.toggle('active',currentPage==='articles'&&a.dataset.topic===filter&&writerFilter==='all'));
+}
+function renderHome() {
+  setMeta('Mind Palace - by RLABS','A place for ideas worth keeping.','/');
+  $('#pageName').textContent='Home';
+  if(!loaded){ $('#featuredGrid').innerHTML=statusBox(); $('#latestPreview').innerHTML=statusBox(); }
+  else {
+    const featured=articles.filter(a=>a.is_featured).sort((a,b)=>new Date(b.featured_at||b.published_at||0)-new Date(a.featured_at||a.published_at||0)).slice(0,3);
+    $('#featuredGrid').innerHTML=featured.length?featured.map(featuredCard).join(''):'<div class="empty-state">No featured articles yet. Check back soon.</div>';
+    const latest=[...articles].sort(sorters.newest).slice(0,5);
+    $('#latestPreview').innerHTML=latest.length?latest.map(rowCard).join(''):'<div class="empty-state">No articles published yet.</div>';
+  }
+  $('#homeTopics').innerHTML=categories.map(topicCard).join('');
+}
+function renderFeedPage() {
+  const cat=categories.find(c=>c.name===filter);
+  const w=writerFilter!=='all'?writerList().find(x=>x.id===writerFilter):null;
+  let heading='All articles', crumb='Articles';
+  let header='<div class="eyebrow">THE ARCHIVE</div><h1>All articles</h1><p>Everything published in the Palace. Search, filter and sort to find your next read.</p>';
+  if(w&&!cat){
+    heading=crumb=w.name;
+    header=`<div class="writer-header">${avatar(w,'xl')}<div><div class="eyebrow">WRITER</div><h1>${esc(w.name)}</h1>${w.bio?`<p>${esc(w.bio)}</p>`:''}<span class="topic-count">${w.count} article${w.count===1?'':'s'} published</span></div></div>`;
+  } else if(cat&&!w){
+    heading=crumb=cat.name;
+    header=`<div class="eyebrow">TOPIC</div><h1>${esc(cat.name)}</h1><p>${esc(cat.description||'Articles and ideas in this topic.')}</p>`;
+  } else if(cat&&w){
+    heading=`${cat.name} by ${w.name}`; crumb='Articles';
+  }
+  setMeta(`${heading} - Mind Palace`,'Browse, search and sort articles from the Mind Palace.',location.pathname);
+  $('#pageName').textContent=crumb;
+  $('#feedHeader').innerHTML=header;
+  $('#categoryFilters').innerHTML=`<button class="filter-chip ${filter==='All'?'selected':''}" data-filter="All">All</button>${categories.map(c=>`<button class="filter-chip ${filter===c.name?'selected':''}" data-filter="${esc(c.name)}">${esc(c.name)}</button>`).join('')}`;
+  const writers=writerList();
+  const select=$('#writerSelect');
+  select.innerHTML=`<option value="all">All writers</option>${writers.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} (${x.count})</option>`).join('')}`;
+  select.value=writerFilter;
+  $('#sortSelect').value=sortBy;
+  if(!loaded){ $('#articleList').innerHTML=statusBox(); $('#resultSummary').textContent=''; $('#loadMore').hidden=true; $('#clearFilters').hidden=true; return; }
+  const terms=searchTerm.toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered=articles.filter(a=>{
+    const haystack=[a.title,a.excerpt,categoryName(a),a.author?.full_name,a.content].join(' ').toLowerCase();
+    return (filter==='All'||categoryName(a)===filter)
+      && (writerFilter==='all'||a.author_id===writerFilter)
+      && terms.every(t=>haystack.includes(t));
+  }).sort(sorters[sortBy]||sorters.newest);
+  const shown=filtered.slice(0,visibleCount);
+  $('#articleList').innerHTML=shown.length?shown.map(rowCard).join(''):'<div class="empty-state">No articles found. Try another search or topic.</div>';
+  $('#resultSummary').textContent=filtered.length===articles.length?`${articles.length} article${articles.length===1?'':'s'}`:`${filtered.length} of ${articles.length} articles`;
+  $('#clearFilters').hidden=!(filter!=='All'||writerFilter!=='all'||searchTerm||sortBy!=='newest');
+  const more=$('#loadMore'); more.hidden=filtered.length<=visibleCount;
+  more.textContent=`Show more (${filtered.length-visibleCount} remaining)`;
+}
+function renderTopicsPage() {
+  setMeta('Topics - Mind Palace','Browse the Palace by topic.','/topics');
+  $('#pageName').textContent='Topics';
+  $('#topicGrid').innerHTML=categories.length?categories.map(topicCard).join(''):'<div class="empty-state">No topics yet.</div>';
+}
+function renderWritersPage() {
+  setMeta('Writers - Mind Palace','The people behind the Palace.','/writers');
+  $('#pageName').textContent='Writers';
+  if(!loaded){ $('#writerGrid').innerHTML=statusBox(); return; }
+  const writers=writerList();
+  $('#writerGrid').innerHTML=writers.length?writers.map(writerCard).join(''):'<div class="empty-state">No writers have published yet.</div>';
+}
+function renderArticlePage() {
+  const el=$('#articleView');
+  if(!loaded){ el.innerHTML=statusBox(); $('#pageName').textContent='Article'; return; }
+  const a=articles.find(x=>x.slug===route.slug); if(!a) return;
+  const cat=categories.find(c=>c.id===a.category_id);
+  const w=writerList().find(x=>x.id===a.author_id);
+  const rendered=DOMPurify.sanitize(marked.parse(a.content||''));
+  const sameCat=articles.filter(x=>x.id!==a.id&&x.category_id===a.category_id).sort(sorters.newest).slice(0,3);
+  const sameWriter=articles.filter(x=>x.id!==a.id&&x.author_id===a.author_id&&!sameCat.includes(x)).sort(sorters.newest).slice(0,3);
+  setMeta(`${a.title} - Mind Palace`,a.excerpt||'Read on Mind Palace.',articleUrl(a));
+  $('#pageName').textContent='Article';
+  el.innerHTML=`<a class="back-link" href="/articles">← All articles</a>
+    <article class="article-page">
+      ${cat?`<a class="reader-category" href="${topicUrl(cat)}">${esc(cat.name.toUpperCase())}</a>`:`<span class="reader-category">${esc(categoryName(a).toUpperCase())}</span>`}
+      <h1>${esc(a.title)}</h1>
+      ${a.excerpt?`<p class="reader-deck">${esc(a.excerpt)}</p>`:''}
+      <div class="reader-meta"><span>By <a class="inline-link" href="${w?writerUrl(w):'/writers'}"><b>${esc(a.author?.full_name||'Mind Palace')}</b></a> · ${formatDate(a.published_at||a.created_at)} · ${readTime(a.content||'')}</span><button type="button" class="outline-button" data-share>Copy link</button></div>
+      ${a.cover_image_url?`<img class="article-cover" src="${esc(a.cover_image_url)}" alt="" />`:''}
+      <div class="reader-content markdown-body">${rendered}</div>
+      ${w?`<div class="author-box">${avatar(w,'lg')}<div><div class="eyebrow">WRITTEN BY</div><h3>${esc(w.name)}</h3>${w.bio?`<p>${esc(w.bio)}</p>`:''}<a class="inline-link" href="${writerUrl(w)}">View all ${w.count} article${w.count===1?'':'s'} ↗</a></div></div>`:''}
+    </article>
+    ${sameCat.length?`<section class="section-block"><div class="section-heading"><div><div class="eyebrow">KEEP READING</div><h2>More in ${esc(categoryName(a))}</h2></div></div><div class="article-list">${sameCat.map(rowCard).join('')}</div></section>`:''}
+    ${sameWriter.length?`<section class="section-block"><div class="section-heading"><div><div class="eyebrow">SAME WRITER</div><h2>More from ${esc(a.author?.full_name||'this writer')}</h2></div></div><div class="article-list">${sameWriter.map(rowCard).join('')}</div></section>`:''}`;
+}
+function renderAbout() {
+  setMeta('About - Mind Palace','About Mind Palace by RLABS.','/about');
+  $('#pageName').textContent='About';
+}
+function renderNotFound() {
+  setMeta('Page not found - Mind Palace','',location.pathname);
+  $('#pageName').textContent='Not found';
+}
+
 async function loadQuotes() {
   const {data,error}=await supabase.from('quotes').select('id,text,attribution,source').eq('is_active',true);
   if(error) { console.error('Could not load quotes:', error); quoteItems=[]; showNextQuote(); return; }
@@ -130,17 +353,14 @@ async function loadCategories() {
   return categories;
 }
 async function loadPublicContent() {
-  if (!configured) {
-    $('#articleList').innerHTML='<div class="empty-state">Supabase is not configured. Check the local .env file.</div>';
-    $('#featuredGrid').innerHTML='<div class="empty-state">Supabase is not configured yet.</div>';
-    return;
-  }
+  if (!configured) { render(); return; }
   // Categories load separately so an article-feed error never empties editor dropdowns.
   await loadCategories();
-  const posts=await supabase.from('articles').select('id,title,slug,excerpt,content,cover_image_url,published_at,created_at,is_featured,featured_at,category_id,categories(name),author:profiles!articles_author_id_fkey(full_name)').eq('status','published').order('published_at',{ascending:false});
+  const posts=await supabase.from('articles').select('id,title,slug,excerpt,content,cover_image_url,published_at,created_at,is_featured,featured_at,category_id,author_id,categories(name),author:profiles!articles_author_id_fkey(full_name,username,bio,avatar_url)').eq('status','published').order('published_at',{ascending:false});
   if(posts.error) throw new Error(`Could not load articles: ${posts.error.message}`);
   articles=posts.data||[];
-  render();
+  loaded=true;
+  renderRoute();
 }
 async function loadProfile(user) {
   if (!user) { profile=null; return; }
@@ -192,11 +412,8 @@ async function signOut() {
   const {error}=await supabase.auth.signOut(); if(error) return notify(error.message);
   session=null;profile=null;updateAccountUI();notify('Signed out.');
 }
-async function openArticle(id) {
-  const a=articles.find(x=>x.id===id); if(!a) return;
-  const rendered=DOMPurify.sanitize(marked.parse(a.content||''));
-  $('#readerContent').innerHTML=`<span class="reader-category">${esc(categoryName(a).toUpperCase())}</span><h1>${esc(a.title)}</h1><p class="reader-deck">${esc(a.excerpt||'')}</p><div class="reader-meta">By <b>${esc(a.author?.full_name||'Mind Palace')}</b> · ${formatDate(a.published_at||a.created_at)} · ${readTime(a.content||'')}</div><div class="reader-content markdown-body">${rendered}</div>`;
-  openModal('articleModal');
+function openArticle(id) {
+  const a=articles.find(x=>x.id===id); if(a) go(articleUrl(a));
 }
 function openEditor(article=null) {
   if(!session) return showAuth();
@@ -350,10 +567,19 @@ async function submitContributorApplication(e) {
   catch(err){notify(`Could not submit application: ${explainDbError(err)}`);} finally{button.disabled=false;}
 }
 async function handleClick(e) {
+  const link=e.target.closest('a[href]');
+  if(link&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!link.target&&!link.hasAttribute('download')){
+    const u=new URL(link.href,location.href);
+    if(u.origin===location.origin&&!/\.[a-z0-9]+$/i.test(u.pathname)){ e.preventDefault(); return go(u.pathname+u.search); }
+  }
+  const writer=e.target.closest('[data-writer]'); if(writer&&writer.dataset.writer) return go(`/writers/${encodeURIComponent(writer.dataset.writer)}`);
   const open=e.target.closest('[data-open]'); if(open) return openArticle(open.dataset.open);
   const close=e.target.closest('[data-close]'); if(close) return closeModal(close.dataset.close);
-  const topic=e.target.closest('[data-topic]'); if(topic){filter=topic.dataset.topic;render();$('#latest').scrollIntoView({behavior:'smooth'});return;}
-  const filterBtn=e.target.closest('[data-filter]'); if(filterBtn){filter=filterBtn.dataset.filter;$$('.filter-chip').forEach(b=>b.classList.toggle('selected',b.dataset.filter===filter));render();return;}
+  const topic=e.target.closest('[data-topic]'); if(topic){const c=categories.find(x=>x.name===topic.dataset.topic); if(c) return go(topicUrl(c)); return;}
+  const filterBtn=e.target.closest('[data-filter]'); if(filterBtn){filter=filterBtn.dataset.filter;return applyFeedState();}
+  if(e.target.closest('[data-share]')){ try{await navigator.clipboard.writeText(location.href);notify('Link copied');}catch{notify('Could not copy the link.');} return; }
+  if(e.target.closest('#loadMore')){visibleCount+=PAGE_SIZE;return render();}
+  if(e.target.closest('#clearFilters')) return go('/articles');
   const edit=e.target.closest('[data-edit]'); if(edit){const posts=await loadMyArticles();const p=posts.find(x=>x.id===edit.dataset.edit);if(p){closeModal('dashboardModal');openEditor(p);}return;}
   const review=e.target.closest('[data-review]');if(review)return reviewArticle(review.dataset.review);
   const featureButton=e.target.closest('[data-feature-article]');if(featureButton)return toggleFeaturedArticle(featureButton.dataset.featureArticle,featureButton.dataset.featureNext==='true');
@@ -367,9 +593,8 @@ async function handleClick(e) {
   if(e.target.closest('#signOutBtn'))return signOut();
   if(e.target.closest('#authButton')){if(session)return openDashboard();return showAuth();}
   if(e.target.closest('#topWrite, #sidebarWrite'))return openEditor();
-  if(e.target.closest('#contributeHero, #footerContribute'))return openContributorApplication();
-  if(e.target.closest('#contributeRail'))return openPitchModal();
-  if(e.target.id==='exploreArticles')return;
+  if(e.target.closest('.js-apply'))return openContributorApplication();
+  if(e.target.closest('#contributeRail, .js-pitch'))return openPitchModal();
   if(e.target.classList.contains('modal-backdrop'))return closeModal(e.target.id);
 }
 
@@ -514,7 +739,15 @@ async function init() {
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus();}
     if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openArticle(e.target.dataset.open);}
   });
-  $('#globalSearch').addEventListener('input',e=>{searchTerm=e.target.value;render();});
+  $('#globalSearch').addEventListener('input',e=>{
+    searchTerm=e.target.value.trim();
+    if(currentPage!=='articles'){ if(searchTerm) go(`/articles?q=${encodeURIComponent(searchTerm)}`); return; }
+    applyFeedState();
+  });
+  $('#sortSelect').addEventListener('change',e=>{sortBy=e.target.value;applyFeedState();});
+  $('#writerSelect').addEventListener('change',e=>{writerFilter=e.target.value;applyFeedState();});
+  window.addEventListener('popstate',()=>renderRoute());
+  renderRoute();
   initSidebar();
   $('#adminPortalButton').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();try{await openDashboard();}catch(err){console.error(err);notify(`Could not open admin dashboard: ${err.message}`);}});
   $('#themeToggle').addEventListener('click',()=>{document.body.classList.toggle('dark');notify(document.body.classList.contains('dark')?'Dark appearance enabled':'Light appearance enabled');});
@@ -541,6 +774,6 @@ async function init() {
     supabase.auth.onAuthStateChange((_event,newSession)=>{session=newSession;setTimeout(async()=>{try{await loadProfile(session?.user);updateAccountUI();}catch(e){notify(e.message);}},0);});
     await loadPublicContent();
     await loadQuotes();
-  } catch(err){console.error(err);notify(err.message||'Could not connect to Supabase.');}
+  } catch(err){console.error(err);loadFailed=true;render();notify(err.message||'Could not connect to Supabase.');}
 }
 init();
