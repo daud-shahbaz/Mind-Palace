@@ -10,8 +10,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.1",
-    "marked": "15.0.12",
-    "dompurify": "3.2.6"
+    "@vercel/analytics": "^2.0.1",
+    "dompurify": "3.2.6",
+    "marked": "15.0.12"
   },
   "devDependencies": {
     "vite": "6.4.1"
