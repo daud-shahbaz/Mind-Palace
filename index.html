@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="description" content="Mind Palace by RLABS - a place for ideas worth keeping." />
-  <title>Mind Palace - by RLABS</title>
+  <title>Mind Palace - by Relay Labs</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +39,7 @@
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="/" aria-label="Mind Palace home">
         <span class="brand-mark">M<span>.</span></span>
-        <span class="brand-copy"><strong>MIND PALACE</strong><small>BY RLABS</small></span>
+        <span class="brand-copy"><strong>MIND PALACE</strong><small>BY RELAY LABS</small></span>
       </a>
       <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Close navigation">&times;</button>
 
@@ -201,7 +201,7 @@
 
         <!-- ABOUT -->
         <div class="page" data-page="about" hidden>
-          <header class="page-head"><div class="eyebrow">ABOUT THE PALACE</div><h1>A place for ideas<br>worth <em>keeping.</em></h1><p>Mind Palace is an independent, multi-author knowledge publication by RLABS. It collects careful writing on technology, science, mathematics and philosophy, and keeps it in one place you can come back to.</p></header>
+          <header class="page-head"><div class="eyebrow">ABOUT THE PALACE</div><h1>A place for ideas<br>worth <em>keeping.</em></h1><p>Mind Palace is an independent, multi-author knowledge publication by Relay Labs. It collects careful writing on technology, science, mathematics and philosophy, and keeps it in one place you can come back to.</p></header>
           <section class="about-steps">
             <div class="about-step"><span>01</span><h3>Pitch or apply</h3><p>Send in an article idea, or apply to become a contributor with a short note on what you want to write about.</p></div>
             <div class="about-step"><span>02</span><h3>Write</h3><p>Approved contributors draft in the editor, upload a cover image and submit when the piece is ready.</p></div>
@@ -249,6 +249,33 @@
   </div>
 
 
+  <div class="admin-app" id="adminApp" hidden>
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
+      <a class="brand" href="/admin" aria-label="Admin overview">
+        <span class="brand-mark">M<span>.</span></span>
+        <span class="brand-copy"><strong>MIND PALACE</strong><small>ADMIN PORTAL</small></span>
+      </a>
+      <nav id="adminNav"></nav>
+      <div class="admin-sidebar-foot">
+        <div id="adminUser"></div>
+        <a class="secondary-button" href="/" style="text-align:center;text-decoration:none">← Back to site</a>
+        <button class="secondary-button" id="adminSignOut" type="button">Sign out</button>
+      </div>
+    </aside>
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <button class="adm-icon-top adm-menu" id="adminMenu" type="button" aria-label="Open menu">☰</button>
+        <div id="adminCrumb"></div>
+        <div class="admin-top-actions">
+          <input id="adminSearch" type="search" placeholder="Search articles…  Ctrl K" aria-label="Search articles">
+          <button class="adm-icon-top" id="adminTheme" type="button" aria-label="Toggle appearance">◐</button>
+        </div>
+      </header>
+      <main class="admin-content" id="adminContent"></main>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="authModal" aria-hidden="true">
     <section class="form-modal">
       <button class="modal-close" data-close="authModal" aria-label="Close">×</button>
@@ -289,17 +316,6 @@
   </div>
 
 
-  <div class="modal-backdrop" id="reviewModal" aria-hidden="true">
-    <section class="reader-modal review-modal">
-      <button class="modal-close" data-close="reviewModal" aria-label="Close review">×</button>
-      <div class="eyebrow">EDITORIAL REVIEW</div>
-      <div id="reviewContent" class="review-content"></div>
-      <div class="review-feedback-form"><label for="reviewComments">Feedback for the writer</label><textarea id="reviewComments" rows="4" maxlength="5000" placeholder="Explain what needs revision. Be specific about sections, accuracy, structure, sources, or clarity."></textarea><small>The writer will see these comments in their dashboard and can revise and resubmit the same article.</small></div>
-      <div class="review-actions"><button class="secondary-button" data-close="reviewModal">Back to queue</button><span></span><button class="secondary-button reject-button" data-review-action="rejected">Reject</button><button class="secondary-button" data-review-action="revision_requested">Request revisions</button><button class="primary-button" data-review-action="published">Publish article</button></div>
-    </section>
-  </div>
-
-
   <div class="modal-backdrop" id="applicationModal" aria-hidden="true">
     <section class="form-modal">
       <button class="modal-close" data-close="applicationModal" aria-label="Close">×</button>
@@ -313,6 +329,12 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="adminDialog" aria-hidden="true">
+    <section class="form-modal">
+      <button class="modal-close" data-close="adminDialog" aria-label="Close" type="button">×</button>
+      <div id="adminDialogBody"></div>
+    </section>
+  </div>
   <div class="modal-backdrop" id="decisionModal" aria-hidden="true">
     <section class="form-modal decision-modal">
       <button class="modal-close" data-close="decisionModal" aria-label="Close">×</button>
