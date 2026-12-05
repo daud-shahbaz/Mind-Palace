@@ -1,70 +1,148 @@
-# Mind Palace by RLABS
+<div align="center">
 
-A Supabase-backed, multi-author knowledge publication. The public site and editorial workspace use Supabase as the source of truth; article content, categories, author profiles, pitches, and workflow status are not stored as frontend mock data.
+# 🏛️ Mind Palace
 
-## Included
+**A place of information. Ideas on AI, computer science, deep learning, and philosophy.**
 
-- Public article feed, featured articles, search, category filters, and Markdown reader
-- Supabase email/password authentication and role-aware access
-- Article drafts, editing, cover-image uploads, and editorial review with revision requests, author-visible feedback, and resubmission
-- Admin/editor dashboard for full-article review, contributor applications, category management, article pitches, and a database-managed quote library
-- Public article-pitch form stored in Supabase
-- Rotating homepage quotes loaded from Supabase and manageable by editors
-- PostgreSQL schema, RLS policies, Storage policies, and an additive update for existing projects
+*A [Relay Labs](https://github.com/daud-shahbaz) venture*
 
-## Run locally
+[**Live Site**](https://mind-palace-gamma.vercel.app/) · [Portfolio](https://daud-shahbaz.github.io/) · [LinkedIn](https://www.linkedin.com/in/daudshahbaz) · [X](https://x.com/daud_shahbaz_)
 
-1. Use Node.js 22 or later.
-2. Install dependencies: `npm install`
-3. Check `.env` has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-4. Run `npm run dev`.
+</div>
 
-Read [SETUP.md](SETUP.md) before applying SQL or deploying. For a project that already ran the original schema, follow the additive migrations in `supabase/migrations/`. The connected Mind Palace project has already received these migrations.
+---
 
-## Project layout
+## About
 
-- `src/main.js` — application logic and Supabase data access
-- `src/styles.css` — visual system and responsive styles
-- `supabase/migrations/` — fresh-install database schema
-- `supabase-setup.sql` — complete schema for fresh setup
-- `supabase-category-management.sql` — additive update for an existing database
-- `.env.example` — required frontend configuration template
+Mind Palace is an article-writing and publishing platform built by **Relay Labs (RLabs)**. The name comes from Sherlock's mind palace: a structured space where knowledge is stored, organised, and easy to walk back into.
 
-Only the Supabase publishable key belongs in the browser environment. Never add a service-role or secret key to this project.
+It started as a home for writing on:
 
+- Artificial intelligence and deep learning
+- Computer science and engineering
+- Philosophy
+- Whatever else is worth thinking about in public
 
-## Final build notes
+The long-term goal is a multi-author knowledge platform where other writers can contribute articles, blogs, and tutorials.
 
-- Uses the existing Version 4 Supabase environment configuration in `.env`; do not replace it with placeholder values.
-- Categories, articles, author profiles, article pitches, and quotes are database-backed.
-- Admin category creation validates duplicate names/slugs and reports Supabase errors without depending on the published-article feed.
-- Editorial Review opens the full article with rendered, sanitized Markdown, supports Publish/Reject, and lets editors request revisions with comments. Writers see those comments in their dashboard, edit the same article, and resubmit it to the queue. Review feedback history is retained.
-- Dynamic quotes are loaded from `public.quotes` and rotate on the homepage.
+## Features
 
-## December 2026 repair notes
+- **Dynamic content.** Articles are not hardcoded. Publishing a new piece requires no code change or redeploy.
+- **Multi-page site.** Separate pages for the feed, individual articles, and writers, structured like a real publication rather than a single scrolling page.
+- **Article feed with discovery tools:**
+  - Search across articles
+  - Sort (e.g. newest, oldest)
+  - View by writer
+- **Admin portal.** A dedicated portal for managing content and writers, separate from the public site.
+- **Multi-author ready.** Built so additional writers can be onboarded as the platform grows.
 
-The connected Mind Palace Supabase project has already received the two additive migrations in `supabase/migrations/`:
+## Roadmap
 
-- `20261201220703_fix_anonymous_public_read_policy_helpers.sql` fixes anonymous read access to published articles, active quotes, visible comments, and published article tags while keeping the role helper in the non-exposed `private` schema.
-- `20261201220734_relax_editorial_minimum_length_constraints.sql` keeps required fields and maximum lengths but removes the overly strict minimum character counts that rejected short pitches, applications, quotes, and concise article copy.
+- [x] Public article site, deployed
+- [x] Dynamic article feed
+- [x] Search, sort, and view-by-writer
+- [x] Split into separate pages
+- [x] Admin portal as a standalone portal
+- [ ] Contributor onboarding (invite, selection, or vote-based; process to be decided)
+- [ ] Tutorials as a first-class content type
+- [ ] Topic and tag browsing
 
-Do not rerun the initial setup SQL against the existing project. The numbered repair migrations are included for reference and for applying to a separate installation after its initial schema is created.
+## Tech Stack
 
-The frontend now uses in-app decision dialogs instead of browser `prompt()` / `confirm()` boxes, and approved contributors see explicit writing/workspace actions.
+<!-- Fill in the actual stack before publishing. Examples below are placeholders. -->
 
+| Layer | Technology |
+|---|---|
+| Frontend | `TODO` |
+| Backend / Data | `TODO` |
+| Auth (admin) | `TODO` |
+| Hosting | Vercel |
 
-### Editorial revision workflow
+## Getting Started
 
-The connected Supabase project has also received `20261202100000_add_editorial_revision_feedback.sql`. It creates `public.article_review_feedback` with RLS: authors can read feedback for their own articles, while editors/admins can read feedback and insert review notes. Requesting revisions stores the note and moves the article to the existing `rejected` state (shown to the author as **Changes requested**); the author can edit and resubmit the same article as `pending`. Previous notes remain available in the review history.
+### Prerequisites
 
+- `TODO: runtime and version, e.g. Node.js 20+`
+- A Vercel account (for deployment)
+- `TODO: backend account, e.g. Supabase project`
 
-### Admin form event handling fix
-The category and quote forms are rendered dynamically in the admin dashboard. Their delegated submit handler now reads the submitted form from `event.target` (rather than the document-level `event.currentTarget`), validates the form element, and reports asynchronous failures through the dashboard notification.
+### Installation
 
-## Homepage featured articles
+```bash
+git clone https://github.com/daud-shahbaz/mind-palace.git
+cd mind-palace
+```
 
-Editors and admins can manage the homepage's **Featured Reading** selection from the Admin Portal. Only published articles can be featured, and the homepage displays up to three, ordered by the most recent feature selection. Removing a feature does not unpublish the article. If all three slots are occupied, the editor must confirm before the oldest featured article is replaced. The database RPC enforces the three-article limit and editor-only access atomically.
+### Environment Variables
 
-The migration `20261202113000_add_editorial_featured_article_management.sql` adds `featured_at` and the `set_article_featured` RPC. It has already been applied to the connected Supabase project.
+Create a `.env` file in the project root:
 
-A second migration, `20261202114500_clear_featured_status_when_article_unpublished.sql`, ensures an article automatically leaves the featured selection whenever its status changes away from `published`. This migration has also been applied to the connected Supabase project.
+```env
+# TODO: replace with your actual variables
+API_URL=
+API_KEY=
+ADMIN_SECRET=
+```
+
+> Never commit `.env`. Confirm it is listed in `.gitignore`.
+
+### Run Locally
+
+```bash
+# TODO: replace with your actual command
+npm install
+npm run dev
+```
+
+### Deploy
+
+The site deploys to Vercel. Connect the repository, add the environment variables above in the project settings, and push to `main`.
+
+## Project Structure
+
+<!-- Replace with the real tree. -->
+
+```
+mind-palace/
+├── index.html        # Article feed (search, sort, view by writer)
+├── article.html      # Single article view
+├── writers.html      # Writer profiles
+├── admin/            # Admin portal
+├── assets/           # Styles, scripts, images
+└── README.md
+```
+
+## Contributing
+
+Mind Palace is currently written and run by its founder. A contributor programme is planned. Until it opens, issues and suggestions are welcome through the repository's issue tracker.
+
+If you want to write for Mind Palace once it opens, reach out via the links below.
+
+## About Relay Labs
+
+**Relay Labs (RLabs)** is a product lab and community building focused, useful software. Mind Palace is one of its ventures alongside **The System**, a personal management app.
+
+Founded by **Daud Shahbaz**.
+
+## Contact
+
+- Portfolio: [daud-shahbaz.github.io](https://daud-shahbaz.github.io/)
+- LinkedIn: [linkedin.com/in/daudshahbaz](https://www.linkedin.com/in/daudshahbaz)
+- X: [@daud_shahbaz_](https://x.com/daud_shahbaz_)
+- GitHub: [daud-shahbaz](https://github.com/daud-shahbaz)
+
+## License
+
+Copyright © 2026 Relay Labs. All rights reserved.
+
+The Mind Palace software is proprietary to Relay Labs. You may use the hosted site and view the source for personal learning, but copying, modifying, redistributing, or self-hosting it requires written permission. See [LICENSE](./LICENSE) for the full terms.
+
+Articles published on Mind Palace remain © their respective authors.
+
+---
+
+<div align="center">
+
+*Built by Relay Labs.*
+
+</div>
