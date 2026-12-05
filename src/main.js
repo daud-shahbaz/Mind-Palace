@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { inject } from '@vercel/analytics';
+import { initAdmin } from './admin/index.js';
 
 inject();
 
@@ -16,7 +17,7 @@ const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const toast = $('#toast');
 let session = null, profile = null, categories = [], articles = [], filter = 'All', searchTerm = '', sortBy = 'newest', writerFilter = 'all';
-let signupMode = false, quoteItems = [], quoteTimer = null, lastQuoteId = null, reviewingArticleId = null, decisionActions = null;
+let signupMode = false, quoteItems = [], quoteTimer = null, lastQuoteId = null, decisionActions = null, authReady = false;
 
 function notify(message) {
   toast.textContent = message; toast.classList.add('show');
@@ -145,6 +146,7 @@ function parseRoute() {
   const q=new URLSearchParams(location.search);
   if(!segs.length) return {name:'home'};
   const [a,b]=segs;
+  if(a==='admin') return {name:'admin'};
   if(segs.length===1&&a==='articles') return {name:'articles',q};
   if(a==='topics'&&segs.length<=2) return b?{name:'articles',topic:b,q}:{name:'topics'};
   if(a==='writers'&&segs.length<=2) return b?{name:'articles',writer:b,q}:{name:'writers'};
@@ -195,6 +197,12 @@ function setMeta(title,description,path) {
 }
 function renderRoute({scroll=false}={}) {
   route=parseRoute();
+  if(route.name==='admin'){
+    currentPage='admin'; document.body.classList.add('admin-mode'); admin.render();
+    if(scroll) window.scrollTo(0,0);
+    return;
+  }
+  document.body.classList.remove('admin-mode'); admin.leave();
   let name=route.name;
   if(loaded){
     if(name==='article'&&!articles.some(a=>a.slug===route.slug)) name='notfound';
@@ -217,6 +225,7 @@ function renderRoute({scroll=false}={}) {
 
 /* ---------- page renderers ---------- */
 function render() {
+  if(currentPage==='admin') return;
   const count=$('#articleCount'); if(count) count.textContent=loaded?String(articles.length).padStart(2,'0'):'-';
   const categoryCount=$('#categoryCount'); if(categoryCount) categoryCount.textContent=String(categories.length).padStart(2,'0');
   renderTopics();
@@ -464,94 +473,17 @@ async function openDashboard() {
   if(!session) return showAuth();
   const posts=await loadMyArticles();
   const isEditor=['editor','admin'].includes(profile?.role);
-  const isAdmin=profile?.role==='admin';
-  $('#dashboardEyebrow').textContent=isEditor?'ADMINISTRATION':'YOUR WORKSPACE';
-  $('#dashboardTitle').innerHTML=isEditor?'Admin <em>portal.</em>':'Your <em>dashboard.</em>' ;
+  $('#dashboardEyebrow').textContent='YOUR WORKSPACE';
+  $('#dashboardTitle').innerHTML='Your <em>dashboard.</em>';
   const feedbackResult=posts.length?await supabase.from('article_review_feedback').select('id,article_id,comments,created_at,reviewer:profiles!article_review_feedback_reviewer_id_fkey(full_name)').in('article_id',posts.map(p=>p.id)).order('created_at',{ascending:false}):{data:[],error:null};
   if(feedbackResult.error) throw feedbackResult.error;
   const feedbackByArticle=new Map();
   for(const item of feedbackResult.data||[]) if(!feedbackByArticle.has(item.article_id)) feedbackByArticle.set(item.article_id,item);
   let html=`<p class="form-intro">Signed in as ${esc(session.user.email)} · ${esc(profile?.role||'reader')}</p>
-    <div class="author-actions"><button class="primary-button" id="newArticleBtn">＋ New article</button><button class="secondary-button" id="signOutBtn">Sign out</button></div>
+    <div class="author-actions"><button class="primary-button" id="newArticleBtn">＋ New article</button>${isEditor?'<a class="secondary-button" href="/admin">Open admin portal ↗</a>':''}<button class="secondary-button" id="signOutBtn">Sign out</button></div>
     <h3 style="font:700 14px Manrope;margin:22px 0 8px">Your articles</h3><div class="dashboard-list">${posts.length?posts.map(p=>{const fb=feedbackByArticle.get(p.id);const revisionRequested=p.status==='rejected'&&fb;return `<div class="dashboard-item"><div class="dashboard-item-main"><h4>${esc(p.title)}</h4><small>${esc(p.categories?.name||'Uncategorised')} · ${formatDate(p.created_at)}</small>${revisionRequested?`<div class="revision-feedback"><strong>EDITOR FEEDBACK · ${formatDate(fb.created_at)}</strong><p>${esc(fb.comments)}</p><small>By ${esc(fb.reviewer?.full_name||'Editorial team')}</small></div>`:''}</div><span class="status-pill ${revisionRequested?'status-revision':`status-${esc(p.status)}`} ">${revisionRequested?'Changes requested':esc(p.status)}</span><button data-edit="${p.id}">${revisionRequested?'Revise article':'Edit'}</button></div>`;}).join(''):'<div class="empty-state">You have not written anything yet.</div>'}</div>`;
-  if(isEditor) {
-    const {data:publishedForFeature,error:featureListError}=await supabase.from('articles').select('id,title,is_featured,featured_at,published_at,author:profiles!articles_author_id_fkey(full_name)').eq('status','published').order('featured_at',{ascending:false,nullsFirst:false}).order('published_at',{ascending:false});
-    if(featureListError) throw featureListError;
-    const featuredNow=(publishedForFeature||[]).filter(a=>a.is_featured);
-    html+=`<section class="admin-section featured-admin"><h3 style="font:700 14px Manrope;margin:24px 0 8px">Homepage featured articles <span class="feature-count">${featuredNow.length}/3</span></h3><p class="form-intro">Choose up to three published articles for the homepage Featured Reading section. New selections appear first. Replacing an existing feature requires confirmation.</p><div class="dashboard-list">${(publishedForFeature||[]).map(a=>`<div class="dashboard-item"><div><h4>${esc(a.title)}</h4><small>By ${esc(a.author?.full_name||'Contributor')} · ${a.is_featured?'Featured':'Published'}</small></div><button data-feature-article="${a.id}" data-feature-next="${a.is_featured?'false':'true'}">${a.is_featured?'Unfeature':'Feature on homepage'}</button></div>`).join('')||'<div class="empty-state">Publish an article before featuring it.</div>'}</div></section>`;
-    html+=`<section class="admin-section"><h3 style="font:700 14px Manrope;margin:24px 0 8px">Category management</h3><form id="categoryForm" class="category-admin-form"><label>Category name<input name="name" required minlength=2 maxlength=60 placeholder="e.g. Robotics"></label><label>Description<input name="description" maxlength=180 placeholder="What belongs in this category?"></label><button class="primary-button" type="submit">Add category</button></form><div class="dashboard-list">${categories.map(c=>`<div class="dashboard-item"><div><h4>${esc(c.name)}</h4><small>${esc(c.description||'No description')}</small></div><button data-delete-category="${c.id}">Delete</button></div>`).join('')||'<div class="empty-state">No categories have been created.</div>'}</div></section>`;
-    const {data:quoteRows,error:quoteRowsError}=await supabase.from('quotes').select('id,text,attribution,source,is_active').order('created_at',{ascending:false});
-    if(quoteRowsError) console.error('Could not load quote library:',quoteRowsError);
-    html+=`<section class="admin-section"><h3 style="font:700 14px Manrope;margin:24px 0 8px">Quote library</h3><p class="form-intro">Quotes are stored in Supabase and rotate automatically on the public homepage. Add or remove entries here.</p><form id="quoteForm" class="quote-admin-form"><label>Quote<textarea name="text" rows="2" required minlength="10" maxlength="500" placeholder="Enter a quotation"></textarea></label><label>Attribution<input name="attribution" required minlength="1" maxlength="120" placeholder="Author"></label><label>Source (optional)<input name="source" maxlength="180" placeholder="Book, essay, or reference"></label><button class="primary-button" type="submit">Add quote</button></form><div class="dashboard-list">${(!quoteRowsError ? (quoteRows||[]) : []).map(q=>`<div class="dashboard-item quote-admin-item"><div><h4>${esc(q.text)}</h4><small>${esc(q.attribution)}${q.source?' · '+esc(q.source):''}</small></div><button data-delete-quote="${q.id}">Delete</button></div>`).join('')||`<div class="empty-state">${quoteRowsError?'Quote library unavailable: '+esc(quoteRowsError.message):'No quotes have been added.'}</div>`}</div></section>`;
-    const {data:pending,error:pendingError}=await supabase.from('articles').select('id,title,status,author:profiles!articles_author_id_fkey(full_name)').eq('status','pending').order('created_at');
-    if(pendingError) throw pendingError;
-    html+=`<h3 style="font:700 14px Manrope;margin:24px 0 8px">Editorial queue</h3><div class="dashboard-list">${(pending||[]).map(p=>`<div class="dashboard-item"><div><h4>${esc(p.title)}</h4><small>By ${esc(p.author?.full_name||'Contributor')}</small></div><span class="status-pill status-pending">pending</span><button data-review="${p.id}">Review</button></div>`).join('')||'<div class="empty-state">No pending articles.</div>'}</div>`;
-    const {data:pitches,error:pitchError}=await supabase.from('article_pitches').select('id,name,email,title,pitch,created_at,categories(name)').eq('status','pending').order('created_at');
-    if(pitchError) throw pitchError;
-    html+=`<h3 style="font:700 14px Manrope;margin:24px 0 8px">Article pitches</h3><div class="dashboard-list">${(pitches||[]).map(p=>`<div class="dashboard-item"><div><h4>${esc(p.title)}</h4><small>${esc(p.name)} · ${esc(p.email)} · ${esc(p.categories?.name||'Uncategorised')}</small><p>${esc(p.pitch)}</p></div><button data-pitch="${p.id}">Review</button></div>`).join('')||'<div class="empty-state">No pending pitches.</div>'}</div>`;
-    const {data:apps,error:appsError}=await supabase.from('contributor_applications').select('id,reason,created_at,user:profiles!contributor_applications_user_id_fkey(full_name)').eq('status','pending').order('created_at');
-    if(appsError) throw appsError;
-    html+=`<h3 style="font:700 14px Manrope;margin:24px 0 8px">Contributor applications</h3><div class="dashboard-list">${(apps||[]).map(a=>`<div class="dashboard-item"><div><h4>${esc(a.user?.full_name||'Applicant')}</h4><small>${esc(a.reason)}</small></div><button data-application="${a.id}">Review</button></div>`).join('')||'<div class="empty-state">No pending applications.</div>'}</div>`;
-  }
   $('#dashboardContent').innerHTML=html; openModal('dashboardModal');
 }
-async function reviewArticle(id) {
-  if(!['editor','admin'].includes(profile?.role)) return notify('Only editors and admins can review articles.');
-  const {data,error}=await supabase.from('articles').select('id,title,excerpt,content,cover_image_url,created_at,category_id,categories(name),author:profiles!articles_author_id_fkey(full_name)').eq('id',id).single();
-  if(error) return notify(`Could not load article: ${error.message}`);
-  reviewingArticleId=id;
-  const rendered=DOMPurify.sanitize(marked.parse(data.content||''));
-  const coverHtml=data.cover_image_url?`<img class="review-cover" src="${esc(data.cover_image_url)}" alt="Cover image">`:'';
-  const {data:history,error:historyError}=await supabase.from('article_review_feedback').select('comments,created_at,reviewer:profiles!article_review_feedback_reviewer_id_fkey(full_name)').eq('article_id',id).order('created_at',{ascending:false});
-  if(historyError) return notify(`Could not load review history: ${historyError.message}`);
-  const historyHtml=(history||[]).length?`<section class="review-history"><h3>Previous editorial feedback</h3>${history.map(item=>`<div class="revision-feedback"><strong>${formatDate(item.created_at)} · ${esc(item.reviewer?.full_name||'Editor')}</strong><p>${esc(item.comments)}</p></div>`).join('')}</section>`:'';
-  $('#reviewContent').innerHTML=`${coverHtml}<span class="reader-category">${esc((data.categories?.name||'Uncategorised').toUpperCase())}</span><h1>${esc(data.title)}</h1><p class="reader-deck">${esc(data.excerpt||'')}</p><div class="reader-meta">By <b>${esc(data.author?.full_name||'Contributor')}</b> · Submitted ${formatDate(data.created_at)} · ${readTime(data.content||'')}</div><div class="reader-content markdown-body">${rendered||'<p>No article body was provided.</p>'}</div>${historyHtml}`;
-  $('#reviewComments').value='';
-  openModal('reviewModal');
-}
-async function decideArticle(status) {
-  if(!reviewingArticleId || !['published','rejected','revision_requested'].includes(status)) return;
-  const button=$(`[data-review-action="${status}"]`); if(button) button.disabled=true;
-  try {
-    if(status==='revision_requested') {
-      const comments=$('#reviewComments').value.trim();
-      if(!comments) { if(button) button.disabled=false; return notify('Add feedback explaining what the writer should revise.'); }
-      const {error:feedbackError}=await supabase.from('article_review_feedback').insert({article_id:reviewingArticleId,reviewer_id:session.user.id,comments});
-      if(feedbackError) throw feedbackError;
-    }
-    const nextStatus=status==='revision_requested'?'rejected':status;
-    const payload=nextStatus==='published'?{status:nextStatus,published_at:new Date().toISOString()}:{status:nextStatus,published_at:null};
-    const {error}=await supabase.from('articles').update(payload).eq('id',reviewingArticleId);
-    if(error) throw error;
-    reviewingArticleId=null; closeModal('reviewModal');
-    notify(status==='published'?'Article published.':status==='revision_requested'?'Revision request sent to the writer.':'Article rejected.');
-    await loadPublicContent(); await openDashboard();
-  } catch(err) { notify(`Could not complete editorial decision: ${explainDbError(err)}`); }
-  finally { if(button) button.disabled=false; }
-}
-async function toggleFeaturedArticle(articleId, shouldFeature, confirmedReplacement=false) {
-  if(!['editor','admin'].includes(profile?.role)) return notify('Only editors and admins can manage featured articles.');
-  try {
-    if(shouldFeature && !confirmedReplacement) {
-      const {data:current,error:countError}=await supabase.from('articles').select('id,title').eq('status','published').eq('is_featured',true).neq('id',articleId).order('featured_at',{ascending:true,nullsFirst:true});
-      if(countError) throw countError;
-      if((current||[]).length>=3) {
-        const oldest=current[0];
-        return showDecision({title:'Replace a featured article?',message:`The homepage already has three featured articles. Featuring this article will remove “${oldest.title}” from the selection. Continue?`,primaryLabel:'Replace oldest feature',secondaryLabel:'Keep current selection',onPrimary:()=>toggleFeaturedArticle(articleId,true,true)});
-      }
-    }
-    const {data,error}=await supabase.rpc('set_article_featured',{p_article_id:articleId,p_featured:shouldFeature,p_replace_oldest:confirmedReplacement});
-    if(error) throw error;
-    await loadPublicContent();
-    await openDashboard();
-    const replaced=data?.replaced_title;
-    notify(shouldFeature?(replaced?`Article featured. “${replaced}” was removed from the homepage.`:'Article featured on the homepage.'):'Article removed from featured reading.');
-  } catch(err) {
-    console.error('Featured article update failed:',err);
-    notify(`Could not update featured status: ${explainDbError(err)}`);
-  }
-}
-
 async function openContributorApplication() {
   if(!session) return showAuth();
   if(['contributor','editor','admin'].includes(profile?.role)) return openEditor();
@@ -570,7 +502,7 @@ async function handleClick(e) {
   const link=e.target.closest('a[href]');
   if(link&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!link.target&&!link.hasAttribute('download')){
     const u=new URL(link.href,location.href);
-    if(u.origin===location.origin&&!/\.[a-z0-9]+$/i.test(u.pathname)){ e.preventDefault(); return go(u.pathname+u.search); }
+    if(u.origin===location.origin&&!/\.[a-z0-9]+$/i.test(u.pathname)){ e.preventDefault(); $$('.modal-backdrop.open').forEach(m=>closeModal(m.id)); return go(u.pathname+u.search); }
   }
   const writer=e.target.closest('[data-writer]'); if(writer&&writer.dataset.writer) return go(`/writers/${encodeURIComponent(writer.dataset.writer)}`);
   const open=e.target.closest('[data-open]'); if(open) return openArticle(open.dataset.open);
@@ -581,14 +513,6 @@ async function handleClick(e) {
   if(e.target.closest('#loadMore')){visibleCount+=PAGE_SIZE;return render();}
   if(e.target.closest('#clearFilters')) return go('/articles');
   const edit=e.target.closest('[data-edit]'); if(edit){const posts=await loadMyArticles();const p=posts.find(x=>x.id===edit.dataset.edit);if(p){closeModal('dashboardModal');openEditor(p);}return;}
-  const review=e.target.closest('[data-review]');if(review)return reviewArticle(review.dataset.review);
-  const featureButton=e.target.closest('[data-feature-article]');if(featureButton)return toggleFeaturedArticle(featureButton.dataset.featureArticle,featureButton.dataset.featureNext==='true');
-  const reviewAction=e.target.closest('[data-review-action]');if(reviewAction)return decideArticle(reviewAction.dataset.reviewAction);
-  const deleteQuoteButton=e.target.closest('[data-delete-quote]');if(deleteQuoteButton)return deleteQuote(deleteQuoteButton.dataset.deleteQuote);
-  const pitch=e.target.closest('[data-pitch]');if(pitch)return reviewPitch(pitch.dataset.pitch);
-  const app=e.target.closest('[data-application]');if(app)return reviewApplication(app.dataset.application);
-  const deleteCategory=e.target.closest('[data-delete-category]');
-  if(deleteCategory) return deleteCategoryById(deleteCategory.dataset.deleteCategory);
   if(e.target.closest('#newArticleBtn')){closeModal('dashboardModal');return openEditor();}
   if(e.target.closest('#signOutBtn'))return signOut();
   if(e.target.closest('#authButton')){if(session)return openDashboard();return showAuth();}
@@ -620,76 +544,6 @@ async function submitPitch(e) {
     e.currentTarget.hidden=true; $('#formSuccess').hidden=false;
   } catch(err) { notify(`Could not submit pitch: ${explainDbError(err)}`); }
   finally { button.disabled=false; }
-}
-async function reviewPitch(id) {
-  showDecision({title:'Review article pitch',message:'Accept this pitch for development, or reject it. The submitter’s pitch status will be updated.',primaryLabel:'Accept pitch',secondaryLabel:'Reject pitch',onPrimary:()=>updatePitchStatus(id,'accepted'),onSecondary:()=>updatePitchStatus(id,'rejected')});
-}
-
-async function updatePitchStatus(id,status) {
-  const {error}=await supabase.from('article_pitches').update({status,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id}).eq('id',id);
-  if(error) return notify(`Could not review pitch: ${error.message}`);
-  notify(`Pitch ${status}.`); await openDashboard();
-}
-async function createQuote(e) {
-  e.preventDefault();
-  const form=e.target;
-  if(!(form instanceof HTMLFormElement) || form.id!=='quoteForm') return;
-  if(!['editor','admin'].includes(profile?.role)) return notify('Only editors and admins can manage quotes.');
-  const fd=new FormData(form);
-  const payload={text:String(fd.get('text')||'').trim(),attribution:String(fd.get('attribution')||'').trim(),source:String(fd.get('source')||'').trim()||null};
-  if(payload.text.length<1 || payload.text.length>500) return notify('Quote is required and must be no longer than 500 characters.');
-  if(payload.attribution.length<1 || payload.attribution.length>120) return notify('Attribution is required and must be no longer than 120 characters.');
-  const {error}=await supabase.from('quotes').insert(payload);
-  if(error) return notify(`Could not add quote: ${explainDbError(error)}`);
-  await loadQuotes(); await openDashboard(); notify('Quote added to the library.');
-}
-async function deleteQuote(id) {
-  if(!['editor','admin'].includes(profile?.role)) return notify('Only editors and admins can manage quotes.');
-  showDecision({title:'Remove this quote?',message:'This removes the quote from the public rotation. This action cannot be undone.',primaryLabel:'Remove quote',onPrimary:async()=>{const {error}=await supabase.from('quotes').delete().eq('id',id);if(error)return notify(`Could not delete quote: ${error.message}`);await loadQuotes();await openDashboard();notify('Quote removed.');}});
-}
-
-async function createCategory(e) {
-  e.preventDefault();
-  if(!configured) return notify('Supabase is not configured. Check the .env file.');
-  if(!session || !['editor','admin'].includes(profile?.role)) return notify('Only signed-in editors and admins can manage categories.');
-  const form=e.target;
-  if(!(form instanceof HTMLFormElement) || form.id!=='categoryForm') return;
-  const button=form.querySelector('button[type="submit"]');
-  const fd=new FormData(form);
-  const name=String(fd.get('name')||'').trim().replace(/\s+/g,' ');
-  const description=String(fd.get('description')||'').trim();
-  const slug=slugify(name);
-  if(name.length<1 || name.length>60) return notify('Category name is required and must be no longer than 60 characters.');
-  if(!slug) return notify('Use letters or numbers in the category name.');
-  if(categories.some(c=>c.name.toLocaleLowerCase()===name.toLocaleLowerCase())) return notify('A category with this name already exists.');
-  if(button) { button.disabled=true; button.textContent='Adding…'; }
-  try {
-    const {data:existing,error:lookupError}=await supabase.from('categories').select('id').eq('slug',slug).maybeSingle();
-    if(lookupError) throw lookupError;
-    if(existing) throw new Error('A category with a similar name already exists.');
-    const nextOrder=categories.reduce((max,c)=>Math.max(max,Number(c.sort_order)||0),0)+1;
-    const {error}=await supabase.from('categories').insert({name,slug,description:description||null,sort_order:nextOrder});
-    if(error) throw error;
-    await loadCategories();
-    await openDashboard();
-    notify(`Category “${name}” added.`);
-  } catch(err) {
-    console.error('Category creation failed:',err);
-    notify(`Could not add category: ${explainDbError(err)}`);
-  } finally {
-    if(button) { button.disabled=false; button.textContent='Add category'; }
-  }
-}
-async function deleteCategoryById(id) {
-  if(!['editor','admin'].includes(profile?.role)) return notify('Only editors and admins can manage categories.');
-  const category=categories.find(c=>c.id===id); if(!category) return;
-  showDecision({title:'Delete category?',message:`Delete “${category.name}”? Categories used by articles or pitches cannot be deleted.`,primaryLabel:'Delete category',onPrimary:async()=>{const {error}=await supabase.from('categories').delete().eq('id',id);if(error)return notify(error.message);if(filter===category.name)filter='All';await loadPublicContent();await openDashboard();notify('Category deleted.');}});
-}
-
-async function reviewApplication(id) {
-  const {data:app,error}=await supabase.from('contributor_applications').select('user_id').eq('id',id).single();
-  if(error)return notify(error.message);
-  showDecision({title:'Review contributor application',message:'Approve this account as a contributor, or reject the application.',primaryLabel:'Approve contributor',secondaryLabel:'Reject application',onPrimary:async()=>{const {error:e}=await supabase.from('profiles').update({role:'contributor',contributor_status:'approved'}).eq('id',app.user_id);if(e)return notify(e.message);const {error:ae}=await supabase.from('contributor_applications').update({status:'approved',reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(ae)return notify(ae.message);notify('Contributor approved.');await openDashboard();},onSecondary:async()=>{const {error:e}=await supabase.from('contributor_applications').update({status:'rejected',reviewed_by:session.user.id,reviewed_at:new Date().toISOString()}).eq('id',id);if(e)return notify(e.message);notify('Application rejected.');await openDashboard();}});
 }
 // Sidebar: off-canvas drawer on mobile (<=850px), collapsible panel on desktop.
 const mobileQuery=window.matchMedia('(max-width:850px)');
@@ -732,11 +586,22 @@ function initSidebar(){
   mobileQuery.addEventListener('change',()=>{sidebar.classList.remove('open');$('#sidebarBackdrop').classList.remove('open');document.body.classList.remove('sidebar-locked');syncSidebarState();});
   syncSidebarState();
 }
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  notify(document.body.classList.contains('dark')?'Dark appearance enabled':'Light appearance enabled');
+}
+const admin=initAdmin({
+  configured, supabase, marked, DOMPurify,
+  getSession:()=>session, getProfile:()=>profile, getCategories:()=>categories,
+  isAuthReady:()=>authReady&&(loaded||loadFailed),
+  reloadCategories:loadCategories, reloadPublic:loadPublicContent, reloadQuotes:loadQuotes,
+  notify, showDecision, openModal, closeModal, explainDbError, slugify, go, showAuth, signOut, toggleTheme
+});
 async function init() {
   document.addEventListener('click',e=>{handleClick(e).catch(err=>notify(err.message));});
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){$$('.modal-backdrop.open').forEach(m=>closeModal(m.id));if($('#sidebar').classList.contains('open'))closeSidebar();}
-    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#globalSearch').focus();}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();($('#adminApp').hidden?$('#globalSearch'):$('#adminSearch')).focus();}
     if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openArticle(e.target.dataset.open);}
   });
   $('#globalSearch').addEventListener('input',e=>{
@@ -749,8 +614,8 @@ async function init() {
   window.addEventListener('popstate',()=>renderRoute());
   renderRoute();
   initSidebar();
-  $('#adminPortalButton').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();try{await openDashboard();}catch(err){console.error(err);notify(`Could not open admin dashboard: ${err.message}`);}});
-  $('#themeToggle').addEventListener('click',()=>{document.body.classList.toggle('dark');notify(document.body.classList.contains('dark')?'Dark appearance enabled':'Light appearance enabled');});
+  $('#adminPortalButton').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();go('/admin');});
+  $('#themeToggle').addEventListener('click',toggleTheme);
   $('#authForm').addEventListener('submit',authSubmit);
   $('#authSwitch').addEventListener('click',()=>{
     signupMode=!signupMode;$('#authHeading').innerHTML=signupMode?'Join the<br><em>Palace.</em>':'Welcome<br><em>back.</em>';
@@ -763,17 +628,14 @@ async function init() {
   $('#decisionCancel').addEventListener('click',()=>{decisionActions=null;closeModal('decisionModal');});
   $('#decisionPrimary').addEventListener('click',()=>runDecision('primary').catch(err=>notify(err.message)));
   $('#decisionSecondary').addEventListener('click',()=>runDecision('secondary').catch(err=>notify(err.message)));
-  document.addEventListener('submit',e=>{
-    if(e.target instanceof HTMLFormElement && e.target.id==='categoryForm') createCategory(e).catch(err=>notify(`Could not add category: ${explainDbError(err)}`));
-    if(e.target instanceof HTMLFormElement && e.target.id==='quoteForm') createQuote(e).catch(err=>notify(`Could not add quote: ${explainDbError(err)}`));
-  });
   $('#saveDraft').addEventListener('click',()=>saveArticle(false));
   if(!configured){notify('Supabase setup required — see SETUP.md');return;}
   try {
     await refreshSession();
-    supabase.auth.onAuthStateChange((_event,newSession)=>{session=newSession;setTimeout(async()=>{try{await loadProfile(session?.user);updateAccountUI();}catch(e){notify(e.message);}},0);});
+    authReady=true;
+    supabase.auth.onAuthStateChange((_event,newSession)=>{session=newSession;setTimeout(async()=>{try{await loadProfile(session?.user);updateAccountUI();if(currentPage==='admin')admin.render();}catch(e){notify(e.message);}},0);});
     await loadPublicContent();
     await loadQuotes();
-  } catch(err){console.error(err);loadFailed=true;render();notify(err.message||'Could not connect to Supabase.');}
+  } catch(err){console.error(err);loadFailed=true;authReady=true;renderRoute();notify(err.message||'Could not connect to Supabase.');}
 }
 init();

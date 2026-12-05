@@ -96,3 +96,13 @@
 @media(max-width:600px){.writer-header{flex-direction:column;align-items:flex-start}.cta-band{padding:20px}.topic-grid,.writer-grid{grid-template-columns:1fr}}
 
 [hidden]{display:none!important}
+
+/* Sidebar scroll fix: the sidebar is position:fixed, so anything taller than the
+   viewport (dynamic topic list, short laptop screens, mobile browser bars) was
+   clipped with no way to scroll to it. */
+.sidebar{height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.sidebar>*{flex-shrink:0}
+.sidebar::-webkit-scrollbar{width:6px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px}
+.sidebar::-webkit-scrollbar-track{background:transparent}
+.sidebar-bottom{padding-top:16px}
